@@ -1,3 +1,4 @@
+import { resolveRouteReferenceCapability, withRouteReferenceCapability } from './lib/providers/reference-capability.js';
 /**
  * Context Image Generation 🍌
  * Gemini-powered image generation with avatar references and character context
@@ -28,7 +29,7 @@ import { MEDIA_DISPLAY, MEDIA_SOURCE, MEDIA_TYPE, SCROLL_BEHAVIOR } from '../../
 import { SlashCommandParser } from '../../../slash-commands/SlashCommandParser.js';
 import { SlashCommand } from '../../../slash-commands/SlashCommand.js';
 import { ARGUMENT_TYPE, SlashCommandArgument } from '../../../slash-commands/SlashCommandArgument.js';
-import { getModelDefinition, getProviderDefinition, resolveAdapterId, resolveProviderRoute, getProviderDefinitions, getReferenceImageCapability, requiresAdapterRoute } from './lib/providers/registry.js';
+import { getModelDefinition, getProviderDefinition, resolveAdapterId, resolveProviderRoute, getProviderDefinitions, requiresAdapterRoute } from './lib/providers/registry.js';
 import { getCustomCatalogRefreshMessage, projectCustomConnectionEditor, projectCustomConnectionProviderUi, projectProviderControls, projectProviderOptions, projectProviderUi, projectRouteDiagnostics } from './lib/providers/ui-projection.js';
 import { mergeProviderModels, mergeFetchedModelEntries, updateLocalModelEntries, mergeCustomDiscoveryModelRecords, mergeDiscoveryModelRecords, getDiscoveryRefreshMessage } from './lib/providers/model-manager.js';
 import { getProviderModelEntries, setProviderModelRecords } from './lib/providers/model-record-store.js';
@@ -382,6 +383,11 @@ function getSelectedModelRoute(settings, modelId = settings.model) {
 }
 
 
+
+function getSelectedReferenceCapability(settings) {
+    const route = getSelectedModelRoute(settings);
+    return resolveRouteReferenceCapability(route);
+}
 
 function getProviderDiscoveryState(settings, providerId) {
     const custom = getCustomConnectionStore(settings);
@@ -1022,7 +1028,7 @@ async function createStoryMemorySurface(featureOverride = null) {
         ...runtime,
         getContinuePreviewContext: ({ artifact } = {}) => {
             const currentSettings = extension_settings[extensionName] || {};
-            const capability = getReferenceImageCapability(currentSettings.provider || 'makersuite', currentSettings.model);
+            const capability = getSelectedReferenceCapability(currentSettings);
             return {
                 previousImageEnabled: currentSettings.use_previous_image === true,
                 identityLabel: artifact?.sourceMoment?.sender || artifact?.sourceMoment?.name || 'Current chat',
@@ -1048,7 +1054,7 @@ async function createStoryMemorySurface(featureOverride = null) {
         },
         canContinueFromScene: () => {
             const currentSettings = extension_settings[extensionName] || {};
-            const capability = getReferenceImageCapability(currentSettings.provider || 'makersuite', currentSettings.model);
+            const capability = getSelectedReferenceCapability(currentSettings);
             return capability?.maxCount > 0
                 ? { allowed: true }
                 : { allowed: false, reason: 'The current model cannot accept a prior scene image. Choose a model with image-reference support before continuing.' };
@@ -1679,7 +1685,7 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
     }
     const transportId = resolveAdapterId(legacyTransport);
     if (!transportId) throw new Error(`Transport route is unresolved for ${providerId}/${modelId}.`);
-    const routeModel = providerRoute.model || { id: modelId, providerId, transportId };
+    const routeModel = withRouteReferenceCapability(providerRoute.model || { id: modelId, providerId, transportId }, { transportId: legacyTransport, protocol: customRoute?.protocol });
     const preflightAccepted = true; // The explicit wand/slash request is the generation intent.
     const scenePrompt = buildScenePrompt({
         sourceMessage: prompt, focusText, sender: sender || '',
@@ -1706,7 +1712,7 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
     // contributor pipeline. Saved appearance library and binding data are
     // excluded from the core/settings/plan snapshot and remain isolated in
     // opaque contributor-owned input.
-    const capability = getReferenceImageCapability(providerId, modelId);
+    const capability = resolveRouteReferenceCapability({ model: routeModel, transportId: legacyTransport, protocol: customRoute?.protocol });
     const settingsSnapshot = createGenerationSettingsSnapshot(settings);
     const chatPreferences = getChatWandPreferences(chat_metadata?.[CHAT_CANON_KEY]) || {};
     const effectiveCastOverrides = invocation === 'wand' ? chatCastPreferences() : [];
@@ -3087,7 +3093,7 @@ function renderChatAppearanceSources() {
         avatarReferences,
         includeDescriptions: currentSettings.include_descriptions === true,
     });
-    const capability = getReferenceImageCapability(currentSettings.provider || 'makersuite', currentSettings.model);
+    const capability = getSelectedReferenceCapability(currentSettings);
     const staged = pendingStoryMemoryContinuation
         && String(pendingStoryMemoryContinuation.chatId || '') === String(context.chatId || '')
         && chatLifecycleEpoch.isCurrent(pendingStoryMemoryContinuation.epoch)

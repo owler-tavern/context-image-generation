@@ -16,7 +16,7 @@ test('uses one avatar-reference setting while keeping legacy swipe generation in
     assert.doesNotMatch(index, /\$\('#cig_regenerate_on_swipe'\)/u);
     assert.doesNotMatch(settings, /id="cig_regenerate_on_swipe"/u);
     assert.match(settings, /id="cig_use_avatars"/);
-    assert.match(index, /getReferenceImageCapability\(providerId, modelId\)/);
+    assert.match(index, /resolveRouteReferenceCapability\(\{ model: routeModel, transportId: legacyTransport, protocol: customRoute\?\.protocol \}\)/);
     assert.doesNotMatch(settings, /id="cig_use_char_avatar"/);
     assert.doesNotMatch(settings, /id="cig_use_user_avatar"/);
 });
