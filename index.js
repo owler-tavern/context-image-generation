@@ -3214,6 +3214,36 @@ function renderAppearanceList(lifecycleView = null) {
     }
 }
 
+// Keep a selection across message-menu clicks, which can collapse the native
+// browser selection before the wand's click handler gets to read it.
+let pendingWandSelection = null;
+
+function preserveWandSelection(event) {
+    const element = event.target?.closest?.('.mes');
+    if (!element || event.target.closest('.mes_text')) {
+        pendingWandSelection = null;
+        return;
+    }
+    const context = getContext();
+    const messageId = Number(element.getAttribute('mesid'));
+    const message = context.chat[messageId];
+    if (!message) {
+        pendingWandSelection = null;
+        return;
+    }
+    const captured = captureWandGenerationInput({
+        chatId: context.chatId, messageId, message, messageElement: element,
+        selection: document.getSelection?.(),
+    });
+    if (captured.focusText) {
+        pendingWandSelection = { ...captured, epoch: chatLifecycleEpoch.capture() };
+    } else if (pendingWandSelection?.target.messageId !== messageId
+        || !chatLifecycleEpoch.isCurrent(pendingWandSelection.epoch)
+        || !validateMessageTarget({ target: pendingWandSelection.target, currentChatId: context.chatId, currentChat: context.chat }).safe) {
+        pendingWandSelection = null;
+    }
+}
+
 async function cigMessageButton($icon, { captureSelection = true, generationInput = null, generate } = {}) {
     const context = getContext();
 
@@ -3249,6 +3279,13 @@ async function cigMessageButton($icon, { captureSelection = true, generationInpu
         sender,
         captureSelection,
     });
+    if (!generationInput && captureSelection && !capturedInput.focusText
+        && pendingWandSelection?.target.messageId === messageId
+        && chatLifecycleEpoch.isCurrent(pendingWandSelection.epoch)
+        && validateMessageTarget({ target: pendingWandSelection.target, currentChatId: context.chatId, currentChat: context.chat }).safe) {
+        capturedInput.focusText = pendingWandSelection.focusText;
+    }
+    pendingWandSelection = null;
     const attachmentLifecycleEpoch = chatLifecycleEpoch.capture();
     const stagedContinuationAtStart = pendingStoryMemoryContinuation ? cloneSnapshot(pendingStoryMemoryContinuation) : null;
 
@@ -4062,6 +4099,11 @@ jQuery(async () => {
     setTimeout(async () => {
         injectAllMessageButtons();
     }, 500);
+
+    document.addEventListener('pointerdown', preserveWandSelection, true);
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') pendingWandSelection = null;
+    }, true);
 
     registerProductionGenerationEntrypoints(productionGenerationEntrypoints, {
         registerWand: (generate) => $(document).on('click', '.cig_message_gen', function (event) {
