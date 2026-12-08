@@ -22,7 +22,7 @@ test('malformed, stale, and consent-only route evidence stays unverified', () =>
     }, provider);
     const stale = normalizeModelDefinition({
         id: 'stale-route', providerId: 'fixture', source: 'manual', transportId: 'openAiImages',
-        routeEvidence: { state: 'verified', source: 'official-docs', observedAt: '2020-01-01T00:00:00.000Z', protocol: 'openai-images', requestShapeRevision: 'openai-images-v1' },
+        routeEvidence: { state: 'verified', source: 'sanitized-probe', observedAt: '2020-01-01T00:00:00.000Z', protocol: 'openai-images', requestShapeRevision: 'openai-images-v1' },
     }, provider);
     const consentOnly = normalizeModelDefinition({
         id: 'consent-only-route', providerId: 'fixture', source: 'manual', transportId: 'openAiImages', preflightAccepted: true,
