@@ -1,4 +1,44 @@
-# v2.5 status
+# v3 status
+
+## Objective
+Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
+
+## Current milestone
+Planning package completed; v3 runtime implementation remains planned except the route-evidence hotfix below. See [V3_IMPLEMENTATION_PLAN.md](V3_IMPLEMENTATION_PLAN.md), the preserved [audit](REVIEW_AND_PLAN.md), and [ADR-003](decisions/ADR-003-v3-generation-and-reference-scope.md).
+
+## Completed
+- Created `codex/v3` from `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving the selected-passage/menu-click fix.
+- Fixed inherited evidence expiry in [a24f157](https://github.com/owler-tavern/context-image-generation/commit/a24f157f0b57e17ea7c64d057ee71055953a6281). Static built-in/official-docs contracts and configured declarations no longer expire; sanitized probes retain a 90-day TTL and reject future timestamps. Existing shape/revision/confirmation protections remain.
+- Added eight lifetime regressions; updated the stale observation fixture to sanitized-probe evidence.
+- Prepared a complete v3 implementation plan, all 20 audit-ID dispositions, an accepted v3 target ADR, and six approved PNG concepts. Remaining fixes and UI features are not implemented.
+
+## Verification
+- Baseline [CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48129647742): 942 pass / 39 fail / 981 total.
+- Hotfix focused tests: 18/18 pass. Full local suite: **989 passed, 0 failed**.
+- Hotfix [GitHub CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48131637457) succeeded for `a24f157f0b57e17ea7c64d057ee71055953a6281`.
+- Independent hotfix source review: no blockers; correctness, security invariants, boundary cases and regressions passed review.
+- Independent plan/ADR review: all five ENG and fifteen SEC findings and all six UX concepts covered; no blockers. Clarified replay/preview cache limits and legacy correction fallback before publication.
+- Planning package links, asset paths, audit-ID coverage and docs-only diff are checked before publication. No runtime or workflow change is part of the subsequent planning commit.
+
+## Failures / open issues
+- The original failed workflow is historical; its inherited failures are fixed on v3. Git CLI push was rejected because its credentials belong to a different account; publication used the connected GitHub account with repository write permission.
+- All audit rows except ENG-CRIT-1 remain planned/open until independently fixed or removed with regression evidence. No claim of full security closure.
+- Exact installed LinkAPI connection/model/transport, live browser behavior, provider dimensions/likeness and correction quality remain unverified by the agent. The user's working LinkAPI flow is the required regression baseline.
+- Installed extension/host binaries and original local audit file are unchanged. Release manifest still says 2.5.0; v3.0.0 is the target, not a shipped release.
+
+## Decisions
+- Detailed setup belongs in Settings/Preferences; normal scene generation remains one click.
+- Keep five providers + Custom API, global character/persona avatars, optional previous image and Preview + Gallery; remove adjacent story/appearance/cinematic tools while preserving inert data.
+- All six UI concepts are in v3 scope, including explicit Retry/correction through the shared kernel per ADR-003.
+- No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
+
+## Next action
+Begin M0/M1 runtime work by capturing the working installed LinkAPI route without secrets and reproducing the remaining audit findings against v3, then implement the next coherent milestone. User's current request publishes the plan and fixes CI; it does not implement all v3 runtime features.
+
+---
+
+## Historical v2.5 status (preserved)
+
 
 ## October 9 repository and download cleanup
 - Objective: remove obsolete public working notes and keep developer-only files out of source ZIP installations.
