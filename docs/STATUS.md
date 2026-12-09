@@ -8,7 +8,7 @@ Configure once, then illustrate a message or selected passage with one click. Fi
 
 ## Current milestone
 
-M2 removal and M3 saved setup/references are implemented. The full local Node suite passed **632/632**; the full Chromium suite passed **94/94**. An additional retired-provider conversion browser regression passed; the resulting suite has 97 cases including the final Gallery edge regressions. Publication and exact-head CI follow. M4 run UI and explicit Retry are next.
+M2 removal and M3 saved setup/references are implemented. The full local Node suite passed **632/632**; the full Chromium suite passed **94/94**. An additional retired-provider conversion browser regression passed; the resulting suite has 97 cases including the final Gallery edge regressions. Implementation is published in [PR #19](https://github.com/owler-tavern/context-image-generation/pull/19); exact-head CI results are linked from that PR. M4 run UI and explicit Retry are next.
 
 | Milestone | Status |
 | --- | --- |
@@ -38,7 +38,7 @@ M2 removal and M3 saved setup/references are implemented. The full local Node su
 - Full local Chromium suite: **94 passed**, including real-entry generation, cancellation/stale/save recovery, safe media, legacy inertness, catalog/auth/route races, preference round trips, group references and live opt-out. The additional retired-provider inactive/credential-free conversion case passed separately.
 - Source conversion inventory: zero Node test references to `index.js`. Active import traversal found no missing workspace modules; host imports are external. See [inventory](v3/source-test-inventory.md).
 - Independent review identified Gallery restoration preservation issues; corrected with a retained transaction and null-ID/conflict/archive regression. Final scoped review found no remaining P1/P2 after wrapped-settings and captured-record deletion fixes; nine Gallery transaction cases and four Gallery browser cases verify those edges. Desktop/phone keyboard and overflow checks passed; screenshots were inspected and checkbox/mobile layout issues corrected.
-- Publication/CI will be recorded below. No live provider calls, paid quality tests or actual host patch was run.
+- Publication: [PR #19](https://github.com/owler-tavern/context-image-generation/pull/19) targets `codex/v3`; merge requires the reviewed head and green Node/browser jobs. No live provider calls, paid quality tests or actual host patch was run.
 
 ## Open release gates and limits
 
@@ -57,7 +57,7 @@ M2 removal and M3 saved setup/references are implemented. The full local Node su
 
 ## Next action
 
-Publish and verify M2–M3 on `codex/v3`, then implement M4 run subscription/UI and explicit Retry/replay through the existing kernel and recovery/target fences.
+After the reviewed M2–M3 merge, implement M4 run subscription/UI and explicit Retry/replay through the existing kernel and recovery/target fences.
 
 ---
 
