@@ -640,3 +640,10 @@
     .cig-cinematic-retrigger-row input,
     .cig-cinematic-retrigger-row button { width: 100%; flex-basis: 100%; }
 }
+
+/* Recovery is independent of optional Gallery visibility. */
+.cig-pending-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cig-pending-actions button { min-height: 44px; }
+.cig-pending-row { margin-block: 0.75rem; }
+
+#cig_pending_images[hidden] { display: none !important; }

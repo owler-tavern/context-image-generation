@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { validateArtifactFilePath } from '../lib/scene-generation/artifact-receipts.js';
 import { rasterFileExtension } from '../lib/providers/raster-image.js';
 
 // Exercise the production host seam with storage/UI dependencies substituted.
@@ -11,10 +12,10 @@ function fixture(saveSettings = async () => {}) {
     const preview = {};
     const factory = new Function('extension_settings', 'extensionName', 'extraStoryToolEnabled', 'saveSettings',
         'saveSettingsDebounced', 'saveBase64AsFile', 'getContext', 'trimGalleryToLimit', 'MAX_GALLERY_SIZE',
-        'canIncrementallyPrependGalleryItem', 'galleryRenderState', '$', 'rasterFileExtension', `${body}; return addToGallery;`);
+        'canIncrementallyPrependGalleryItem', 'galleryRenderState', '$', 'rasterFileExtension', 'validateArtifactFilePath', 'verifyArtifactReceipt', 'getRequestHeaders', 'persistArtifactGalleryRecord', `${body}; return addToGallery;`);
     const add = factory({ cig: settings }, 'cig', () => false, saveSettings,
         () => {}, async () => '/saved.png', () => ({ chatId: 'new-chat' }), gallery => ({ gallery }), 50,
-        () => false, { markDirty() {}, refresh() {} }, () => ({ attr(key, value) { preview[key] = value; return this; }, prop() {} }), rasterFileExtension);
+        () => false, { markDirty() {}, refresh() {} }, () => ({ attr(key, value) { preview[key] = value; return this; }, prop() {} }), rasterFileExtension, validateArtifactFilePath, async () => ({ status: 'confirmed' }), () => ({}), (_id, _url, mutate) => { mutate(); return saveSettings(); });
     return { settings, preview, add };
 }
 

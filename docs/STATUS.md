@@ -4,9 +4,14 @@
 Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
 
 ## Current milestone
-M1a review follow-up after merging [PR #13](https://github.com/owler-tavern/context-image-generation/pull/13). The current slice implements byte-detected raster MIME and bounded Custom API generation responses, and records Sarath's release-path decision. M1b has not started: pending paid-image recovery, pre-dispatch entry/byte reservation and save-indeterminate slot release remain open and must precede Retry/saving UI. No v3 release or live installation change.
+M1b paid-image recovery implementation after merged [PR #14](https://github.com/owler-tavern/context-image-generation/pull/14). Contracts 8–9 now have a session store, pre-dispatch admission, Save again / Download / Discard controls, and indeterminate-save reconciliation. Full verification: 1,092 Node tests and 29 Chromium browser tests pass; the final callback extraction also passes 23 focused tests. Independent Sol review reports no remaining P1/P2 in this slice; 55 focused tests and a GC retention check passed. Other M1b security work and M0.5 conversion remain open; M2 has not started. No v3 release or live installation change.
 
 ## Completed
+- Added private pending-image ownership before paid dispatch, canonical MIME/file checkpoints, stable artifact IDs, exact captured-chat/Gallery readback receipts, and save retries without provider calls. Download retains recovery ownership.
+- Delivery waits 15 seconds before becoming save-indeterminate and releasing its generation slot. The unresolved write retains its chat fence and bytes until actual settlement; stale/late work cannot attach after a chat lifecycle change.
+- Recovery controls are independent of optional Gallery settings, keyboard accessible and checked at 320/768/1024/1440 pixels. Unsaved bytes are session-only, with reload/leave warnings and teardown cleanup.
+- Store admission is four entries / 96 MiB including conservative UTF-16 base64 and metadata accounting. A maximum 32 MiB decoded result needs about 85.4 MiB reserved, so only one worst-case request fits at once; after a small result shrinks, another may fit. Capacity exhaustion refuses before spending and never evicts a visible image.
+- Own Gallery mutations and confirmation writes are serialized through actual settlement. Destructive Gallery actions are blocked while recovery images are retained. This does not serialize unrelated host/extensions or other browser clients.
 - Implemented byte-first raster detection for missing/generic/mislabelled supported types, while retaining rejection of active/unsupported labels and unknown bytes. Carried canonical MIME through retained Gemini/OpenAI adapters, host upload extension and Gallery metadata.
 - Direct Custom OpenAI-compatible generation now uses 48 MiB success JSON / 64 KiB error reads with strict UTF-8/JSON and fixed safe errors; no generation timeout or paid retry was added.
 - Merged PR #13 after rechecking its exact head, independent review and four green checks.
@@ -24,7 +29,7 @@ M1a review follow-up after merging [PR #13](https://github.com/owler-tavern/cont
 - Initial M0.5 slice: Playwright Chromium loads the real extension/settings in an isolated stub host, changes a saved preference, checks the empty-message guard and completes one simulated wand request through upload, attachment, chat save and metadata readback. Unexpected requests fail the test. Added a separate browser CI job and locked development dependencies; no runtime dependencies.
 - Initial M1a slice: extracted the shared bounded/cancellable response reader so retained LinkAPI no longer imports the retiring native adapters. The reader owns bounded storage; native LinkAPI JSON/error reads are bounded and malformed JSON is rejected without body disclosure. Native request shape is preserved.
 - Artifact decoder now permits only supported raster signatures/MIMEs (PNG, JPEG, GIF, WebP, AVIF), canonicalizes `image/jpg` to `image/jpeg`, and rejects active/unknown declared types even when bytes resemble a raster file.
-- Synced the implementation checkout to merged PR #10 (`3f75660`), including pre-dispatch recovery capacity and Gallery-only clear contracts. Those two runtime changes remain future M1b/M2 work.
+- Synced the implementation checkout to merged PR #10 (`3f75660`), including pre-dispatch recovery capacity and Gallery-only clear contracts. Paid-image admission/recovery is now implemented below; the Gallery-only legacy clear replacement remains M2 work.
 - Reproduced the starting suite: **989 passed, 0 failed** on December 8, 2026.
 - Captured an allowlisted installed-settings baseline without credentials: LinkAPI, model `gemini-nano-banana-2.1-c`, transport `sillyTavernGeminiProxy`, `use_avatars: true`, `use_previous_image: false`. This records configuration, not a new live-generation verification; host version remains to be captured.
 - Created `codex/v3` from `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving the selected-passage/menu-click fix.
@@ -71,7 +76,7 @@ M1a review follow-up after merging [PR #13](https://github.com/owler-tavern/cont
 - No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
 
 ## Next action
-Land the artifact/Custom API follow-up, then implement M1b contracts 8 and 9 (pre-dispatch reserved pending-image capacity, upload/Gallery failure recovery and bounded save-indeterminate reconciliation) before Retry/saving UI. Finish the remaining M0.5 production bridges before M2. All six approved UI features remain in scope; this initial slice does not implement them.
+Land the reviewed M1b paid-image recovery slice, then finish remaining retained-path M1b security work and M0.5 production bridges before M2. M3 automatic model discovery includes Google, OpenAI, OpenRouter, LinkAPI and Custom API. All six approved UI concepts remain in scope; this recovery slice supplies their required persistence foundation.
 
 ---
 
