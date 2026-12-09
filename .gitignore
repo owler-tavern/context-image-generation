@@ -18,3 +18,7 @@ coverage/
 *.log
 .DS_Store
 Thumbs.db
+
+# Browser verification output
+test-results/
+playwright-report/

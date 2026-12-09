@@ -1,6 +1,6 @@
 # Context Image Generation v3 — Implementation Plan
 
-> Status: approved product direction; implementation planned except the separately completed route-evidence hotfix.
+> Status: implementation started with partial M0.5/M1a foundations; see STATUS.md for verified progress. Remaining milestone gates still apply.
 > Date: 2026-12-08. Target branch: `codex/v3`. Target release: `3.0.0`.
 > Base: `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving its selected-passage/menu fix. `main` is still `1.7.1` (the premature v2.5 merge was reverted); see [Branching and release path](#branching-and-release-path).
 > Product owner decisions: five providers + Custom API, global host-avatar references, Preview + Gallery, removal of adjacent story tools, and all six UI concepts.
@@ -41,7 +41,7 @@ Host navigation and sample character artwork in the mockups are illustrative. Im
 - The local reviewed installation was one selected-passage fix behind the remote base. Comparison matched 211 runtime/test files; `index.js` differed. The isolated v3 worktree uses the remote base, preserving that newer fix.
 - The route-evidence hotfix is completed separately: only sanitized probe observations age out after 90 days; shipped static contracts and configured declarations do not. Configured declarations remain configured, schema/revision/confirmation checks remain, and future probes are rejected.
 - Hotfix verification: **989 passed, 0 failed**, including eight new lifetime regressions. Independent source review found no blockers. GitHub CI evidence is recorded in `docs/STATUS.md` once completed.
-- All remaining audit fixes and all six UI implementations are still planned. No live-host exploit demonstration or paid provider generation has been performed by this planning task.
+- Runtime implementation has started with partial browser-harness and bounded-response/raster-validation slices; consult STATUS.md for exact evidence. All six UI implementations and remaining audit work remain planned. No live-host exploit demonstration or paid provider generation has been performed by the agent.
 
 The full original review is retained alongside this plan, including its evidence limitations. Treat security scenarios as findings to reproduce/verify, not new live exploit confirmations. Do not equate a mock response, passing unit tests, catalog listing, or declared support with provider-generated quality.
 

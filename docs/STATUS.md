@@ -4,15 +4,25 @@
 Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
 
 ## Current milestone
-Planning package completed; v3 runtime implementation remains planned except the route-evidence hotfix below. See [V3_IMPLEMENTATION_PLAN.md](V3_IMPLEMENTATION_PLAN.md), the preserved [audit](REVIEW_AND_PLAN.md), and [ADR-003](decisions/ADR-003-v3-generation-and-reference-scope.md).
+Implementation started: initial M0.5 browser harness and M1a response/artifact validation slices, on an isolated milestone branch for review into `codex/v3`. These are partial milestones; no v3 release or live installation change.
 
 ## Completed
+- Initial M0.5 slice: Playwright Chromium loads the real extension/settings in an isolated stub host, changes a saved preference, checks the empty-message guard and completes one simulated wand request through upload, attachment, chat save and metadata readback. Unexpected requests fail the test. Added a separate browser CI job and locked development dependencies; no runtime dependencies.
+- Initial M1a slice: extracted the shared bounded/cancellable response reader so retained LinkAPI no longer imports the retiring native adapters. The reader owns bounded storage; native LinkAPI JSON/error reads are bounded and malformed JSON is rejected without body disclosure. Native request shape is preserved.
+- Artifact decoder now permits only supported raster signatures/MIMEs (PNG, JPEG, GIF, WebP, AVIF), canonicalizes `image/jpg` to `image/jpeg`, and rejects active/unknown declared types even when bytes resemble a raster file.
+- Synced the implementation checkout to merged PR #10 (`3f75660`), including pre-dispatch recovery capacity and Gallery-only clear contracts. Those two runtime changes remain future M1b/M2 work.
+- Reproduced the starting suite: **989 passed, 0 failed** on December 8, 2026.
+- Captured an allowlisted installed-settings baseline without credentials: LinkAPI, model `gemini-nano-banana-2.1-c`, transport `sillyTavernGeminiProxy`, `use_avatars: true`, `use_previous_image: false`. This records configuration, not a new live-generation verification; host version remains to be captured.
 - Created `codex/v3` from `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving the selected-passage/menu-click fix.
 - Fixed inherited evidence expiry in [a24f157](https://github.com/owler-tavern/context-image-generation/commit/a24f157f0b57e17ea7c64d057ee71055953a6281). Static built-in/official-docs contracts and configured declarations no longer expire; sanitized probes retain a 90-day TTL and reject future timestamps. Existing shape/revision/confirmation protections remain.
 - Added eight lifetime regressions; updated the stale observation fixture to sanitized-probe evidence.
-- Prepared a complete v3 implementation plan, all 20 audit-ID dispositions, an accepted v3 target ADR, and six approved PNG concepts. Remaining fixes and UI features are not implemented.
+- Prepared the complete v3 implementation plan, all 20 audit-ID dispositions, the accepted target ADR and six approved PNG concepts. The six UI features remain planned.
 
 ## Verification
+- Initial foundation full Node suite: **1,015 passed, 0 failed** (26 additional regressions over the 989-test starting baseline).
+- `npm run test:browser`: **1 passed** in Chromium on Windows; real entry/settings modules, simulated provider/host storage. Linux browser job awaits GitHub Actions.
+- `npm audit --audit-level=high`: **0 vulnerabilities** in the locked development dependencies.
+- Independent Sol review found stream-buffer retention and provider-error privacy/category issues; implementation was revised with small/aliased/empty-chunk, escaped-key and 200/403 policy-through-dispatch regressions. Browser preference assertion compares saves against the post-startup baseline. Final independent review found no remaining P1/P2 in this slice; 42 focused tests and the browser flow passed independently. Private error classification is capped at 4 KiB before normalization.
 - Baseline [CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48129647742): 942 pass / 39 fail / 981 total.
 - Hotfix focused tests: 18/18 pass. Full local suite: **989 passed, 0 failed**.
 - Hotfix [GitHub CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48131637457) succeeded for `a24f157f0b57e17ea7c64d057ee71055953a6281`.
@@ -21,9 +31,12 @@ Planning package completed; v3 runtime implementation remains planned except the
 - Planning package links, asset paths, audit-ID coverage and docs-only diff are checked before publication. No runtime or workflow change is part of the subsequent planning commit.
 
 ## Failures / open issues
+- M0.5 remains partial: no source-regex tests have been removed; equivalent behavior coverage/inventory is still required before M2. The browser fixture proves simulated host behavior, not real host persistence or provider quality.
+- M1a remains partial: other catalog/error readers, destination/redirect controls, ancillary image-download deadlines and remaining audit cases are open. This slice does not close SEC-MED-4 or claim all media readers are safe.
+- M0 release-order decision and planning-image clone footprint remain open; no `main` merge/tag or history rewrite has occurred. The initial slice can be reviewed independently of that release decision.
 - The original failed workflow is historical; its inherited failures are fixed on v3. Git CLI push was rejected because its credentials belong to a different account; publication used the connected GitHub account with repository write permission.
 - All audit rows except ENG-CRIT-1 remain planned/open until independently fixed or removed with regression evidence. No claim of full security closure.
-- Exact installed LinkAPI connection/model/transport, live browser behavior, provider dimensions/likeness and correction quality remain unverified by the agent. The user's working LinkAPI flow is the required regression baseline.
+- Installed LinkAPI model/transport/avatar preferences are captured above. Host version, live generation, provider dimensions/likeness and correction quality remain unverified by the agent. The user's working LinkAPI flow remains the regression baseline.
 - Installed extension/host binaries and original local audit file are unchanged. Release manifest still says 2.5.0; v3.0.0 is the target, not a shipped release.
 
 ## Decisions
@@ -33,7 +46,7 @@ Planning package completed; v3 runtime implementation remains planned except the
 - No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
 
 ## Next action
-Begin M0/M1 runtime work by capturing the working installed LinkAPI route without secrets and reproducing the remaining audit findings against v3, then implement the next coherent milestone. User's current request publishes the plan and fixes CI; it does not implement all v3 runtime features.
+Finish independent review and CI for the initial foundation slice, then complete M0.5 behavior-test conversion and remaining M1 security work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
 
 ---
 
