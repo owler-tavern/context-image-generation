@@ -61,7 +61,7 @@ test('safe target appends media, saves the active chat, and records the artifact
     assert.deepEqual(calls, [
         'append',
         'save',
-        { gallery: 'gallery/cig_1.png', metadata: undefined },
+        { gallery: 'gallery/cig_1.png', metadata: { mimeType: 'image/png' } },
     ]);
 });
 
@@ -88,6 +88,7 @@ test('stale target keeps the artifact in the gallery without touching the active
     assert.equal(await attachGeneratedImageSafely(options), false);
     assert.deepEqual(calls, [
         { gallery: 'gallery/cig_1.png', metadata: {
+            mimeType: 'image/png',
             source: 'message',
             chatId: 'mira-chat.jsonl',
             messageId: 2,
@@ -112,6 +113,7 @@ test('revalidates immediately before save and rolls back an unsafe append', asyn
         'append',
         'rollback',
         { gallery: 'gallery/cig_1.png', metadata: {
+            mimeType: 'image/png',
             source: 'message',
             chatId: 'mira-chat.jsonl',
             messageId: 2,
@@ -132,6 +134,7 @@ test('does not save when the save gate reports a target change', async () => {
         'append',
         'rollback',
         { gallery: 'gallery/cig_1.png', metadata: {
+            mimeType: 'image/png',
             source: 'message',
             chatId: 'mira-chat.jsonl',
             messageId: 2,

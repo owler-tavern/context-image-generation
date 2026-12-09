@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { rasterFileExtension } from '../lib/providers/raster-image.js';
 
 // Exercise the production host seam with storage/UI dependencies substituted.
 const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
@@ -10,10 +11,10 @@ function fixture(saveSettings = async () => {}) {
     const preview = {};
     const factory = new Function('extension_settings', 'extensionName', 'extraStoryToolEnabled', 'saveSettings',
         'saveSettingsDebounced', 'saveBase64AsFile', 'getContext', 'trimGalleryToLimit', 'MAX_GALLERY_SIZE',
-        'canIncrementallyPrependGalleryItem', 'galleryRenderState', '$', `${body}; return addToGallery;`);
+        'canIncrementallyPrependGalleryItem', 'galleryRenderState', '$', 'rasterFileExtension', `${body}; return addToGallery;`);
     const add = factory({ cig: settings }, 'cig', () => false, saveSettings,
         () => {}, async () => '/saved.png', () => ({ chatId: 'new-chat' }), gallery => ({ gallery }), 50,
-        () => false, { markDirty() {}, refresh() {} }, () => ({ attr(key, value) { preview[key] = value; return this; }, prop() {} }));
+        () => false, { markDirty() {}, refresh() {} }, () => ({ attr(key, value) { preview[key] = value; return this; }, prop() {} }), rasterFileExtension);
     return { settings, preview, add };
 }
 

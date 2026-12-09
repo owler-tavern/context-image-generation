@@ -20,7 +20,7 @@ const hostModules = {
     export const user_avatar = ''; export const getUserAvatar = () => ''; export const name1 = 'User';
   `,
   '/scripts/extensions.js': `export const extension_settings = window.host.settings; export const getContext = () => window.host.context;`,
-  '/scripts/utils.js': `export const getBase64Async = async () => ''; export const saveBase64AsFile = async (...args) => { window.host.uploads.push(args); return '/fake/image.png'; };`,
+  '/scripts/utils.js': `export const getBase64Async = async () => ''; export const saveBase64AsFile = async (...args) => { window.host.uploads.push(args); return '/fake/image.' + args[3]; };`,
   '/scripts/power-user.js': `export const power_user = {};`,
   '/scripts/openai.js': `export const oai_settings = {};`,
   '/scripts/constants.js': `export const MEDIA_DISPLAY = {}; export const MEDIA_SOURCE = {}; export const MEDIA_TYPE = {}; export const SCROLL_BEHAVIOR = {};`,

@@ -4,9 +4,14 @@
 Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
 
 ## Current milestone
-M1a network hardening after merging [PR #12](https://github.com/owler-tavern/context-image-generation/pull/12) into `codex/v3` at `eed6683`. The current slice hardens returned-image downloads and catalog discovery; details and limitations are in [network boundaries](v3/network-boundaries.md). M0.5 production bridges and the broader M1 audit remain open. No v3 release or live installation change.
+M1a review follow-up after merging [PR #13](https://github.com/owler-tavern/context-image-generation/pull/13). The current slice implements byte-detected raster MIME and bounded Custom API generation responses, and records Sarath's release-path decision. M1b has not started: pending paid-image recovery, pre-dispatch entry/byte reservation and save-indeterminate slot release remain open and must precede Retry/saving UI. No v3 release or live installation change.
 
 ## Completed
+- Implemented byte-first raster detection for missing/generic/mislabelled supported types, while retaining rejection of active/unsupported labels and unknown bytes. Carried canonical MIME through retained Gemini/OpenAI adapters, host upload extension and Gallery metadata.
+- Direct Custom OpenAI-compatible generation now uses 48 MiB success JSON / 64 KiB error reads with strict UTF-8/JSON and fixed safe errors; no generation timeout or paid retry was added.
+- Merged PR #13 after rechecking its exact head, independent review and four green checks.
+- Recorded Sarath's December 9 decision: keep v3 separate, eventually deprecate v2.5, and merge v3 to main at M8 as a direct 1.7.1-to-3.0.0 upgrade. M3 requires both 1.7.1 and 2.5.0 migration fixtures. Earlier security releases, if needed, come from codex/v2.5 as 2.5.x; do not harden M2-retired paths in v3.
+- Added an asset relocation plan with exact sizes and SHA-256 for all six PNGs. External asset publication, current-tree removal and measured clone/history cleanup remain unexecuted gates.
 - Merged PR #12 after rechecking its exact head, independent review and four green checks.
 - Added returned-image URL validation before I/O and at each visible redirect: HTTPS, no userinfo/ambiguous input, normalized private/local literal/name blocks. Browser requests omit cookies and referrer. Hidden or already-followed redirects fail closed.
 - Removed the ancillary image downloader's automatic deadline. Reused bounded owned response storage and shared canonical raster validation; cancellation handles stalled reads and discards late responses. Artifact-specific byte caps and active cancellation cannot be enlarged/overridden by download options.
@@ -28,6 +33,9 @@ M1a network hardening after merging [PR #12](https://github.com/owler-tavern/con
 - Prepared the complete v3 implementation plan, all 20 audit-ID dispositions, the accepted target ADR and six approved PNG concepts. The six UI features remain planned.
 
 ## Verification
+- Artifact review follow-up: **1,056 Node tests passed**, **21 Chromium cases passed** locally. Independent final Sol review: no remaining P1/P2; 69 focused tests passed and four MIME-delivery browser cases passed independently.
+- Cases include JPEG labelled PNG, WebP without MIME, generic MIME, unsupported/active bytes, both MIME aliases and conflicting declarations, correct chat/Gallery file extensions, response overflow, malformed UTF-8/JSON, error-body privacy and empty-result classification.
+- Six PNG asset sizes/SHA-256 were independently checked. The asset move remains a plan, not an upload/removal or a clone-size reduction. Browser delivery tests inspect upload arguments/metadata/paths; live host/provider and pixel rendering remain unverified.
 - Download/discovery slice: **1,040 Node tests passed**, **17 Chromium browser tests passed** locally. Independent Sol review: no remaining blocking P1/P2 after correcting credentialed discovery redirects and custom-ID preservation; its 75 focused tests and both new browser checks passed.
 - The first full run exposed one JSON-only test fixture without a bounded response stream. Replaced it with `Response.json` and kept the no-spend assertions; the complete suite then passed.
 - Browser-coverage slice: **1,016 Node tests passed**, **15 Chromium browser tests passed** locally. The count reflects five added cancellation tests and four source tests replaced by browser coverage; no obsolete-feature tests were dropped.
@@ -44,22 +52,26 @@ M1a network hardening after merging [PR #12](https://github.com/owler-tavern/con
 - Planning package links, asset paths, audit-ID coverage and docs-only diff are checked before publication. No runtime or workflow change is part of the subsequent planning commit.
 
 ## Failures / open issues
-- M0.5 remains partial: four source-text tests have browser replacements; remaining production bridges are listed in the conversion inventory. The browser fixture proves simulated host behavior, not real host persistence or provider quality. No M2-retired path has yet been declared obsolete.
+- M0.5 remains partial: four individual source-text tests (not four whole files) have browser replacements; all 29 original source-consuming files include partially converted or still-open seams. Remaining production bridges are listed in the conversion inventory. The browser fixture proves simulated host behavior, not real host persistence or provider quality. No M2-retired path has yet been declared obsolete.
 - M1a remains partial: accumulated stored-catalog limits, other provider response/error readers, dual-method local HTTP warnings, DNS-aware host enforcement and remaining audit cases are open. Incoming catalog bounds do not cap an accumulated stored union. The generation-download deadline is now removed; no claim that all media readers are safe.
-- M0 release-order decision and planning-image clone footprint remain open; no `main` merge/tag or history rewrite has occurred. The initial slice can be reviewed independently of that release decision.
+- M0 release order is decided. The planning-image clone footprint remains open under the asset relocation plan; no asset upload/removal, main merge/tag or history rewrite has occurred.
 - The original failed workflow is historical; its inherited failures are fixed on v3. Git CLI push was rejected because its credentials belong to a different account; publication used the connected GitHub account with repository write permission.
 - All audit rows except ENG-CRIT-1 remain planned/open until independently fixed or removed with regression evidence. No claim of full security closure.
 - Installed LinkAPI model/transport/avatar preferences are captured above. Host version, live generation, provider dimensions/likeness and correction quality remain unverified by the agent. The user's working LinkAPI flow remains the regression baseline.
 - Installed extension/host binaries and original local audit file are unchanged. Release manifest still says 2.5.0; v3.0.0 is the target, not a shipped release.
 
 ## Decisions
+- Additional M3 requirement: automatically discover/cache new model catalog entries without auto-selection, automatic generation or paid probes. Google/OpenRouter static catalogs still need replacement; the 24-hour freshness interval is a proposed default in the discovery policy.
+- Sarath, 2026-12-09: main upgrades directly from 1.7.1 to 3.0.0 at M8; v2.5 remains separate until eventual deprecation.
+- Sarath, 2026-12-09: detect allowlisted raster MIME from bytes for missing/generic/mislabelled supported raster types; reject active/unsupported content.
+- Sarath, 2026-12-09: Custom API generation response limits are 48 MiB success JSON / 64 KiB error, with strict decoding and no raw-body error disclosure.
 - Detailed setup belongs in Settings/Preferences; normal scene generation remains one click.
 - Keep five providers + Custom API, global character/persona avatars, optional previous image and Preview + Gallery; remove adjacent story/appearance/cinematic tools while preserving inert data.
 - All six UI concepts are in v3 scope, including explicit Retry/correction through the shared kernel per ADR-003.
 - No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
 
 ## Next action
-Land the reviewed download/discovery slice, then complete remaining stored-catalog/network controls, M0.5 production bridges and M1b security/recovery work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
+Land the artifact/Custom API follow-up, then implement M1b contracts 8 and 9 (pre-dispatch reserved pending-image capacity, upload/Gallery failure recovery and bounded save-indeterminate reconciliation) before Retry/saving UI. Finish the remaining M0.5 production bridges before M2. All six approved UI features remain in scope; this initial slice does not implement them.
 
 ---
 

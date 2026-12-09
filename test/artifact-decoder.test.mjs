@@ -35,8 +35,8 @@ test('artifact decoder checks abort and rejects invalid or oversized encoded pay
     await assert.rejects(decodeGenerationArtifact({ b64_json: PNG, mimeType: 'image/png' }, { maxBytes: 8 }), /encoded payload/i);
 });
 
-test('artifact decoder rejects inline MIME and magic-byte mismatches', async () => {
-    await assert.rejects(decodeGenerationArtifact({ inlineData: { data: PNG, mimeType: 'image/jpeg' } }), /magic|mime/i);
+test('artifact decoder identifies inline raster bytes despite a mismatched supported label', async () => {
+    assert.equal((await decodeGenerationArtifact({ inlineData: { data: PNG, mimeType: 'image/jpeg' } })).mimeType, 'image/png');
 });
 
 test('artifact decoder validates downloaded URL artifacts through the bounded downloader', async () => {
