@@ -20,6 +20,7 @@ test('oversized scene refuses before provider dispatch and allows a shorter mess
   await message(page, 'A quiet forest with a silver river');
   await page.locator('.cig_message_gen').click();
   await expect.poll(() => page.evaluate(() => host.chatSaves)).toBeGreaterThan(0);
+  await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
   expect(host.providerCalls).toHaveLength(1);
   expect(host.unexpected).toEqual([]);
   expect(host.errors).toHaveLength(1);
@@ -62,6 +63,7 @@ for (const provider of ['__proto__', 'constructor', 'prototype', 'toString']) {
     await message(page, 'A quiet forest with a silver river');
     await page.locator('.cig_message_gen').click();
     await expect.poll(() => page.evaluate(() => host.chatSaves)).toBeGreaterThan(0);
+    await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
     expect(host.providerCalls).toHaveLength(1);
     expect(host.errors).toEqual([]);
   });
