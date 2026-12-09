@@ -647,3 +647,6 @@
 .cig-pending-row { margin-block: 0.75rem; }
 
 #cig_pending_images[hidden] { display: none !important; }
+
+#cig_provider_key_container .checkbox_label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+#cig_provider_key_warning { display: block; }

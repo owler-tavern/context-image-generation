@@ -44,8 +44,9 @@ export async function installHost({ page, context, initialSettings = {}, provide
       host.persistChat=async()=>{ const id=host.context.chatId; const record=[{chat_metadata:structuredClone(host.metadata)},...structuredClone(host.context.chat)]; host.chatSaves++; if(host.holdChatSaves) await new Promise(resolve=>host.releaseChatSaves.push(resolve)); host.savedChats[id]=record; host.savedMetadata=record[0].chat_metadata; };
       host.saveSettings=()=>{ host.settingsSaves++; if(host.failSettings) throw new Error('Settings fixture failed'); localStorage.setItem('host-settings', JSON.stringify(structuredClone(host.settings))); };
       host.emit=async (type, ...args)=>{ for (const fn of host.events[type] || []) await fn(...args); };
-      window.toastr={error:(...a)=>host.notices.push(['error',...a]),warning:(...a)=>host.notices.push(['warning',...a]),info:(...a)=>host.notices.push(['info',...a]),success:(...a)=>host.notices.push(['success',...a])};
-      </script><script src="/jquery.js"></script><script type="module" src="${prefix}index.js"></script>` });
+      </script><script src="/jquery.js"></script><script src="/toastr.js"></script><script>
+      for (const level of ['error','warning','info','success']) { const original=toastr[level]; toastr[level]=(...args)=>{host.notices.push([level,args[0],args[1]]); return original(...args);}; }
+      </script><script type="module" src="${prefix}index.js"></script>` });
     if (url.pathname === '/api/chats/get' || url.pathname === '/api/chats/group/get') { const body=route.request().postDataJSON(); return route.fulfill({json:await page.evaluate(body=>host.savedChats[body.file_name || body.id || body.chat_id] || [{chat_metadata:host.savedMetadata}],body)}); }
     if (url.pathname === '/api/settings/get') return route.fulfill({json:{extension_settings:await page.evaluate(()=>JSON.parse(localStorage.getItem('host-settings') || '{}'))}});
     if (url.pathname === '/api/backends/chat-completions/generate') {
@@ -56,6 +57,7 @@ export async function installHost({ page, context, initialSettings = {}, provide
       const file = await page.evaluate(path => host.files[path], url.pathname);
       if (file) return route.fulfill({ body: Buffer.from(file.data, 'base64'), contentType: ({png:'image/png',jpg:'image/jpeg',webp:'image/webp',gif:'image/gif',avif:'image/avif'})[file.extension] });
     }
+    if (url.pathname === '/toastr.js') return route.fulfill({ path:path.join(root,'node_modules/toastr/build/toastr.min.js'), contentType:'text/javascript' });
     if (url.pathname === '/jquery.js') return route.fulfill({ path:path.join(root,'node_modules/jquery/dist/jquery.min.js'), contentType:'text/javascript' });
     if (hostModules[url.pathname]) return route.fulfill({ contentType:'text/javascript', body:hostModules[url.pathname] });
     if (url.pathname.startsWith(prefix)) {

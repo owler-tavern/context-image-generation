@@ -86,3 +86,57 @@ test('oversized scene errors stay actionable without echoing input or provider r
     assert.equal(normalized.code, 'SCENE_INPUT_TOO_LARGE');
     assert.equal(attachNormalizedProviderError(error, context).message, normalized.userMessage);
 });
+
+ test('scrubs active credentials and short query secrets before truncation', () => {
+    const secret = 'odd secret/+?';
+    const raw = `invalid API key ${secret} ${encodeURIComponent(secret)} https://example.test/?key=x&api_key=y&token=z&auth=q`;
+    const normalized = normalizeProviderError(new Error(raw), { ...context, activeSecrets: [secret] });
+    assert.equal(normalized.category, 'authentication');
+    assert.doesNotMatch(normalized.technicalMessage, /odd secret|odd%20secret|key=x|api_key=y|token=z|auth=q|\$1/);
+    assert.match(normalized.technicalMessage, /\[redacted/);
+ });
+
+ test('attached error does not retain upstream cause, response, stack or arbitrary properties', () => {
+    const upstream = Object.assign(new Error('failed custom-secret', { cause: new Error('custom-secret') }), {
+        response: { body: 'custom-secret' }, requestId: 'custom-secret', extra: 'custom-secret',
+    });
+    const result = attachNormalizedProviderError(upstream, { activeSecrets: ['custom-secret'] });
+    assert.notEqual(result, upstream);
+    assert.equal(result.cause, undefined);
+    assert.equal(result.response, undefined);
+    assert.equal(result.extra, undefined);
+    assert.doesNotMatch(JSON.stringify(result) + result.stack, /custom-secret/);
+ });
+
+
+test('scrubs JSON-escaped and lowercase percent-encoded active secrets', () => {
+    const secret = 'line\n/secret';
+    const message = `bad ${JSON.stringify(secret).slice(1, -1)} ${encodeURIComponent(secret).toLowerCase()}`;
+    const normalized = normalizeProviderError(new Error(message), { activeSecrets: [secret] });
+    assert.doesNotMatch(normalized.technicalMessage, /line|secret/i);
+});
+
+
+test('rejects non-HTTP status objects from normalized errors and log fields', () => {
+    const malicious = { secret: 'secret-status' };
+    const normalized = normalizeProviderError(Object.assign(new Error('failed'), { status: malicious }), context);
+    assert.equal(normalized.status, undefined);
+    assert.equal(getSafeProviderErrorLogFields({ status: malicious }).status, undefined);
+    assert.doesNotMatch(JSON.stringify(normalized), /secret-status/);
+    assert.equal(normalizeProviderError(new Error('failed'), { status: 503 }).status, 503);
+});
+
+test('redacts full values of common credential query parameters', () => {
+    const normalized = normalizeProviderError(new Error('https://example.test/?api-key=foo,bar&access_token=abc,def&proxy_password=xyz,uvw'), context);
+    assert.doesNotMatch(normalized.technicalMessage, /foo|bar|abc|def|xyz|uvw/);
+});
+
+test('preserves only recognized provider codes during repeated normalization', () => {
+    const original = Object.assign(new Error('Gateway failure'), { code: 'HOST_GENERATION_ERROR' });
+    const first = attachNormalizedProviderError(original, context);
+    const second = attachNormalizedProviderError(first, context);
+    assert.equal(second.category, 'provider_response');
+    assert.equal(second.code, 'HOST_GENERATION_ERROR');
+    assert.match(second.userMessage, /Gateway failure/);
+    assert.equal(attachNormalizedProviderError(Object.assign(new Error('failure'), { code: 'secret-code' }), context).code, undefined);
+});
