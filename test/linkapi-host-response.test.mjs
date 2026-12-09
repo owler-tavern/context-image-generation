@@ -40,3 +40,34 @@ test('host error details redact credentials before display and stay attributed a
         return true;
     });
 });
+
+
+test('credential-bearing proxy URLs never escape the first dispatch error boundary', async () => {
+    const proxy = 'https://private-user:private-pass@proxy.example.test/?unusual-secret=private-value';
+    await assert.rejects(dispatchProviderRoute({ plan, signal: new AbortController().signal,
+        connection: { id: 'linkapi:default', providerId: 'linkapi', enabled: true },
+        transportContext: { apiKey: 'fixture', reverseProxy: proxy,
+            fetchImpl: async () => new Response(JSON.stringify({ error: { message: `Gateway failed at ${proxy}` } }), { status: 200 }) },
+    }), error => {
+        assert.equal(error.category, 'provider_response');
+        assert.doesNotMatch(JSON.stringify(error) + error.stack, /private-user|private-pass|private-value/);
+        return true;
+    });
+});
+
+
+test('host HTTP errors scrub exact credentials before truncating long messages', async () => {
+    const key = 'cutoff-unprefixed-credential-sentinel';
+    const proxy = 'https://user:cutoff-proxy-secret@proxy.example.test';
+    for (const active of [key, proxy]) {
+        const message = 'x '.repeat(245) + active + ' trailing';
+        await assert.rejects(dispatchProviderRoute({ plan, signal: new AbortController().signal,
+            connection: { id: 'linkapi:default', providerId: 'linkapi', enabled: true },
+            transportContext: { apiKey: key, reverseProxy: proxy,
+                fetchImpl: async () => new Response(JSON.stringify({ error: { message } }), { status: 500 }) },
+        }), error => {
+            assert.doesNotMatch(JSON.stringify(error) + error.stack, /cutoff|https:\/\/user/);
+            return true;
+        });
+    }
+});

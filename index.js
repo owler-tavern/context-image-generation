@@ -1,3 +1,5 @@
+import { createTextNotifications } from './lib/ui/text-notifications.js';
+import { projectGenerationSettings } from './lib/scene-generation/settings-projection.js';
 import { ownValue, isSafeMapKey } from './lib/providers/safe-map.js';
 import { createPersistenceFence } from './lib/scene-generation/persistence-fence.js';
 import { createPendingArtifactStore } from './lib/scene-generation/pending-artifacts.js';
@@ -103,6 +105,7 @@ import { createOptionalFeatureLoader } from './lib/optional-feature-loader.js';
 import { createOptionalFeatureLifecycle } from './lib/optional-feature-lifecycle.js';
 
 const extensionName = 'context-image-generation';
+const toastr = createTextNotifications(globalThis.toastr);
 const extensionFolderPath = `scripts/extensions/third-party/${extensionName}`;
 const STORY_MEMORY_SETTINGS_KEY = 'story_memory';
 const CINEMATIC_AUTOMATION_KEY = 'cinematicAutomation';
@@ -1000,6 +1003,7 @@ function renderConnectionEditorMode() {
         $('#cig_provider_api_key_label').text(ui.credential.label);
         $('#cig_provider_api_key').val('').attr('placeholder', getProviderApiKey(settings, builtin.id) ? 'Key saved — enter a new key to replace it' : 'Enter API key');
         $('#cig_provider_info').text(ui.credential.setupHelp || '').toggle(Boolean(ui.credential.setupHelp));
+        $('#cig_builtin_connection_clear_key').prop('checked', false);
         $('#cig_builtin_connection_save').toggle(ui.requiresApiKey);
         $('#cig_builtin_connection_use').prop('disabled', ui.requiresApiKey && !getProviderApiKey(settings, builtin.id));
     }
@@ -1460,7 +1464,7 @@ async function loadSettings() {
     $('#cig_provider').val(extension_settings[extensionName].provider);
     updateModelDropdown();
     $('#cig_model').val(extension_settings[extensionName].model);
-    $('#cig_provider_api_key').val(getProviderApiKey(cigSettings, cigSettings.provider || 'makersuite'));
+    $('#cig_provider_api_key').val('');
     $('#cig_aspect_ratio').val(extension_settings[extensionName].aspect_ratio);
     $('#cig_image_size').val(extension_settings[extensionName].image_size);
     $('#cig_thinking_level').val(extension_settings[extensionName].thinking_level);
@@ -1698,9 +1702,7 @@ function cloneSnapshot(value) {
 }
 
 function createGenerationSettingsSnapshot(settings) {
-    const snapshot = cloneSnapshot(settings) || {};
-    delete snapshot.rp_library;
-    return snapshot;
+    return projectGenerationSettings(settings);
 }
 
 function captureHostReferenceState(hostContext) {
@@ -1801,6 +1803,7 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
     // excluded from the core/settings/plan snapshot and remain isolated in
     // opaque contributor-owned input.
     const capability = resolveRouteReferenceCapability({ model: routeModel, transportId: legacyTransport, protocol: customRoute?.protocol });
+    const activeCredential = getProviderApiKey(settings, providerId);
     const settingsSnapshot = createGenerationSettingsSnapshot(settings);
     const chatPreferences = getChatWandPreferences(chat_metadata?.[CHAT_CANON_KEY]) || {};
     const effectiveCastOverrides = invocation === 'wand' ? chatCastPreferences() : [];
@@ -1882,9 +1885,10 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
         },
         policy: { source: 'manual', preflightAccepted, routeConfirmationAccepted: routeConfirmation.accepted === true },
     };
+    privateGenerationCredentials.set(settingsSnapshot, Object.freeze({ apiKey: activeCredential, reverseProxy: oai_settings.reverse_proxy || '' }));
     return Object.freeze({
         planInput, providerRoute: cloneSnapshot(providerRoute), routeModel: cloneSnapshot(routeModel), settingsSnapshot,
-        apiKey: getProviderApiKey(settingsSnapshot, providerId), reverseProxy: oai_settings.reverse_proxy || '', previousImageGallery,
+        previousImageGallery,
         referencesEnabled: Boolean(capability), avatarEnabled: settingsSnapshot.use_avatars === true,
         previousImageEnabled, savedAppearanceEnabled,
         appearanceIdentities,
@@ -2081,6 +2085,7 @@ async function collectSceneGenerationReferences(snapshot, _request, context = {}
 }
 
 const sceneGenerationDispatchContexts = new WeakMap();
+const privateGenerationCredentials = new WeakMap();
 
 function createSceneGenerationPlanAdapter({ references }) {
     sceneGenerationDispatchContexts.set(references.plan, references);
@@ -2091,15 +2096,18 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
     const context = sceneGenerationDispatchContexts.get(dispatchedPlan);
     if (!context) throw new Error('Scene generation dispatch context is unavailable.');
     const { snapshot, messages, connection, continuitySurface, storyMemoryFeatureForGeneration } = context;
+    const privateExecution = privateGenerationCredentials.get(snapshot.settingsSnapshot);
+    if (!privateExecution) throw new Error('Private generation execution context is unavailable.');
+    const activeCredential = privateExecution.apiKey;
     try {
         const generated = await dispatchProviderRoute({
             plan: dispatchedPlan,
             connection,
             signal,
             transportContext: {
-                apiKey: snapshot.apiKey,
+                apiKey: activeCredential,
                 messages,
-                reverseProxy: snapshot.reverseProxy,
+                reverseProxy: privateExecution.reverseProxy,
                 fetchImpl: fetch,
                 getRequestHeaders,
                 mapAspectRatioToSize,
@@ -2113,7 +2121,7 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
                 const currentConnection = currentStore.connections[snapshot.customConnection.id];
                 const currentModel = getProviderModelEntries(currentSettings, snapshot.customConnection.id).find(model => model.id === dispatchedPlan.resolved.modelId);
                 const routeStillCurrent = currentConnection
-                    && getCustomConnectionKey(currentSettings, currentConnection) === snapshot.apiKey
+                    && getCustomConnectionKey(currentSettings, currentConnection) === activeCredential
                     && customModelRouteRevision(currentConnection, currentModel) === customModelRouteRevision(snapshot.customConnection, dispatchedPlan.resolved.modelDefinition);
                 const promoted = promoteCustomConnectionEvidence({
                     connection: snapshot.customConnection,
@@ -2156,7 +2164,10 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
                 ...(storyMemoryFeatureForGeneration ? { __cigStoryMemoryFacts: storyMemoryFeatureForGeneration.buildStoryMemoryFactSnapshot(dispatchedPlan.scene?.state) } : {}),
             }
             : generated;
+    } catch (error) {
+        throw attachNormalizedProviderError(error, { providerId: dispatchedPlan.resolved.providerId, modelId: dispatchedPlan.resolved.modelId, activeSecrets: [activeCredential, privateExecution.reverseProxy] });
     } finally {
+        privateGenerationCredentials.delete(snapshot.settingsSnapshot);
         sceneGenerationDispatchContexts.delete(dispatchedPlan);
     }
 }
@@ -3981,9 +3992,10 @@ jQuery(async () => {
     $('#cig_builtin_connection_use').on('click', () => useImageConnection(setupEditorProviderId));
     $('#cig_builtin_connection_save').on('click', () => {
         const settings = extension_settings[extensionName];
-        if (!getProviderDefinition(setupEditorProviderId)) return;
+        if (!getProviderDefinition(setupEditorProviderId) || !projectProviderUi(setupEditorProviderId, settings.model).requiresApiKey) return;
         const key = String($('#cig_provider_api_key').val() || '').trim();
-        if (key) setProviderApiKey(settings, setupEditorProviderId, key);
+        if ($('#cig_builtin_connection_clear_key').prop('checked')) setProviderApiKey(settings, setupEditorProviderId, '');
+        else if (key) setProviderApiKey(settings, setupEditorProviderId, key);
         renderProviderDropdown();
         $('#cig_provider').val(settings.provider);
         renderSetupReadiness(settings);
