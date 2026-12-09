@@ -2,7 +2,7 @@
 
 Turn a roleplay message or selected passage into a scene image. Configure the connection once, then use the message wand or `/proimagine` (`/proimg`, `/geminiimg`).
 
-This is the **v3 development branch**. Saved setup, global references, Gallery, run progress, explicit Retry and shared viewing are implemented through M5; correction and Details work remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
+This is the **v3 development branch**. Saved setup, global references, Gallery, run progress, explicit Retry and shared viewing and correction are implemented through M6; Details work remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
 
 This fork of [Elouann's original extension](https://github.com/elouannd/context-image-generation) adds LinkAPI support without changing the active Chat Completion profile. Credit for the original extension belongs to Elouann; the project uses The Unlicense. BlueOwler maintains the fork with manual direction and AI-assisted development using OpenAI Codex.
 
@@ -32,11 +32,17 @@ Each request shows preparation, provider waiting, saving and its result. Cancel 
 
 For a network/busy failure, **Retry** explicitly sends a new request and may incur another charge. Exact replay is session-only (32 completed requests, 30 minutes idle). Changed or expired inputs require **Review current message**, showing the current scene/connection before a new request is confirmed. Reloading loses exact replay; the normal message wand still generates from the current message. Authentication/model failures link to relevant setup.
 
+## Adjust an image
+
+Open a generated image and choose **Adjust…**, describe what should change, then generate. The original stays intact. **Use this image as a reference** is explicit one-request consent, enabled only on a compatible image-consuming route; it does not change previous-image preferences. The source takes the first reference slot, followed by applicable avatars within the model cap. Other corrections use the preserved scene text.
+
+Settings and credentials are resolved at submit. Closing before admission sends no request; an accepted run uses the existing Cancel/save-recovery controls. Changed messages recover to Gallery instead of attaching elsewhere. A legacy image without scene text needs a compatible source reference or an explicit generation from its known current message. Corrections are not exact Retry; reopen the original image and Adjust again for another paid attempt.
+
 ## References and Gallery
 
 **Use avatar references** applies globally to character and persona avatars. Reference order is clicked speaker, active character, persona, remaining group members, then the optional previous image. Duplicates are removed and the model limit applies before image reads. Missing optional images are skipped with a notice; unknown reference support stays conservative. Scene text controls clothing, action and setting.
 
-Open a generated chat image (or its **View generated image** button) or a Gallery thumbnail in the shared viewer. Previous/Next browse the current chat or Gallery collection; Fit, zoom and Download never generate. Closing restores focus and scroll. Prompt text is optional. Request Details and Adjust remain later milestones.
+Open a generated chat image (or its **View generated image** button) or a Gallery thumbnail in the shared viewer. Previous/Next browse the current chat or Gallery collection; Fit, zoom and Download never generate. Closing restores focus and scroll. Prompt text is optional. Use **Adjust…** for an explicit new correction; request Details remains M7.
 
 Gallery is available directly, without an extras toggle. Gallery removal clears history records while preserving saved files and historical references. Appearance Memory, Story Memory, Cinematic Suggestions, per-character avatar controls and post-image Improve tools are removed. Their old settings, chat metadata and files remain inactive rollback data.
 
