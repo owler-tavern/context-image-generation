@@ -6,7 +6,7 @@ This guide describes the v3 development branch, not a shipped v3 release. [STATU
 
 The fork is `owler-tavern/context-image-generation`; the original upstream is `elouannd/context-image-generation`. Preserve the working LinkAPI flow without changing the host's active Chat Completion profile.
 
-`index.js` composes host services and UI. `production-entrypoints.js` registers only the wand and slash adapters. Both use `scene-generation/kernel.js` for captured settings/targets, reference collection, one coordinator, dispatch and delivery. There is no automatic/swipe/director/iteration generation. M4 Retry and M6 correction must reuse that kernel and pending-result admission.
+`index.js` composes host services and UI. `production-entrypoints.js` registers the wand/slash adapters and exposes an explicit Retry adapter. Both use `scene-generation/kernel.js` for captured settings/targets, reference collection, one coordinator, dispatch and delivery. There is no automatic/swipe/director/iteration generation. Retry reuses that kernel; M6 correction must also reuse it and pending-result admission.
 
 The active registry contains Google AI Studio, OpenRouter, OpenAI, LinkAPI and TokenReply. Custom connections are separate validated data. A new catalog ID does not infer its protocol from its name. Explicit selection can configure the known Google/OpenRouter host adapter; generic gateway IDs need a documented saved method. Route configuration is not proof of image output or optional features.
 
@@ -30,7 +30,7 @@ Capture the active key privately before projecting settings; key stores, proxy s
 
 The global avatar setting takes precedence over preserved split flags. Host reference order is clicked speaker, active character, persona, remaining group members, then optional previous image. Deduplicate and cap before fetching. No prose/cast heuristic or saved-look override participates. Missing optional files do not fail the paid request; cancellation still propagates. A live reference opt-out before dispatch removes its descriptors and bytes, while a later opt-in cannot add uncaptured sources.
 
-`model-preferences.js` preserves image preferences per connection/model without enabling unsupported fields. `generation-record.js` writes schema 1 allowlisted artifact details: bounded cleaned scene, labels/IDs, requested/dispatched options, known dimensions or null, outcome and reference descriptors. It excludes system instruction, full chat/context, keys and image bytes. M4 still owns replay storage/Retry; M7 owns record rendering.
+`model-preferences.js` preserves image preferences per connection/model without enabling unsupported fields. `generation-record.js` writes schema 1 allowlisted artifact details: bounded cleaned scene, labels/IDs, requested/dispatched options, known dimensions or null, outcome and reference descriptors. It excludes system instruction, full chat/context, keys and image bytes. M4 implements replay storage/Retry and Retry origin IDs; M7 owns record rendering.
 
 ## Persistence and legacy ownership
 
@@ -53,3 +53,5 @@ Notifications use per-call text escaping. Debug is opt-in and logs fixed events/
 Run `npm test` and `npm run test:browser`. Tests import retained modules or use actual `index.js` in an intercepted fake host; Node tests no longer inspect the entrypoint source. [Source-test inventory](docs/v3/source-test-inventory.md) records replacements and obsolete feature suites. Browser proof is simulated host engineering evidence, not live host persistence/provider quality. Release acceptance still covers actual host version, dimensions/likeness, touch behavior and remaining M4–M8 work. Keep the current manifest until the planned v3 release.
 
 Catalog discovery only lists model IDs; it does not verify the selected route or image generation. Live generation verification is separate.
+
+M4 replay/run presentation contracts, bounds and acceptance evidence are in [m4-run-and-retry.md](docs/v3/m4-run-and-retry.md).

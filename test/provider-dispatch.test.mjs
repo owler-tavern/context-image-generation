@@ -213,6 +213,29 @@ test('confirmed configured custom route POSTs only the exact generation endpoint
     assert.ok(result.imageData);
 });
 
+test('explicit Retry can POST to a configured route with exact current confirmation', async () => {
+    const revision = connectionRevision(customConnection);
+    const plan = configuredCustomPlan({ invocation: 'retry' });
+    let calls = 0;
+    const options = {
+        plan,
+        connection: { ...customConnection, providerId: customConnection.id, confirmedRevision: revision },
+        signal: new AbortController().signal,
+        transportContext: {
+            apiKey: 'sk-test-secret',
+            fetchImpl: async () => {
+                calls++;
+                return new Response(JSON.stringify({ data: [{ b64_json: PNG }] }), { status: 200 });
+            },
+        },
+    };
+
+    await assert.rejects(dispatchProviderRoute({ ...options, connection: { ...options.connection, confirmedRevision: '' } }), /confirmation/u);
+    assert.equal(calls, 0);
+    assert.equal((await dispatchProviderRoute(options)).mimeType, 'image/png');
+    assert.equal(calls, 1);
+});
+
 test('custom bearer generation fails closed before any request when its credential cannot be resolved', async () => {
     const revision = connectionRevision(customConnection);
     let fetchCalls = 0;

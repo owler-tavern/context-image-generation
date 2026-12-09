@@ -8,7 +8,7 @@ Configure once, then illustrate a message or selected passage with one click. Fi
 
 ## Current milestone
 
-M2 removal and M3 saved setup/references are implemented. The full local Node suite passed **632/632**; the full Chromium suite passed **94/94**. An additional retired-provider conversion browser regression passed; the resulting suite has 97 cases including the final Gallery edge regressions. Implementation is published in [PR #19](https://github.com/owler-tavern/context-image-generation/pull/19); exact-head CI results are linked from that PR. M4 run UI and explicit Retry are next.
+M4 run UI and explicit Retry are implemented on `codex/v3-m4`. The full local Node suite passed **651/651**; the full Chromium run passed **116/116**, followed by **9/9** focused UI/teardown checks after the final accessibility/teardown fixes. The resulting browser suite has 117 cases. Independent three-round review found no remaining P1/P2. Exact-head CI gates the merge into `codex/v3`. M5 shared viewer is next.
 
 | Milestone | Status |
 | --- | --- |
@@ -17,10 +17,15 @@ M2 removal and M3 saved setup/references are implemented. The full local Node su
 | M1 retained safeguards | Response/media/catalog limits, private credentials, safe notifications, paid-result recovery, indeterminate saves, bounded persistence and diagnostics implemented; gateway system authority and DNS/backend evidence remain open |
 | M2 scope reduction | Implemented and tested: retired modules/jobs/presets removed, historical data inert, Gallery-only ownership transactions |
 | M3 saved setup/references | Implemented and tested in the simulated host: catalogs, model preferences, additive migrations, ordered references and generation record writing |
-| M4–M8 | Ahead: run UI/Retry, viewer, correction, Details, live acceptance/release |
+| M4 run UI/Retry | Implemented: coordinator-subscribed status, per-run Cancel, guarded session replay, explicit recapture and paid-save recovery |
+| M5–M8 | Ahead: viewer, correction, Details, live acceptance/release |
 
 ## Completed
 
+- M4: per-run queued/preparing/generating/saving/terminal status stays with the validated originating message or a chat-scoped fallback. Elapsed time is factual and outside the live announcement region. Per-run Cancel ends at the commit boundary; slow saves show Still saving with Download and retain the artifact/fence.
+- Explicit Retry uses the same kernel and delivery controls, captures current credentials for the same route, and compares the frozen effective scene/options plus target, route, instruction and actual reference fingerprints. Changed/expired inputs require a visible current-message review and new paid-request confirmation. Failed storage offers Save again/Download, never paid Retry.
+- Replay stores no keys, raw responses, system prompt or image bytes. It allows 32 completed descriptors / 30-minute idle LRU, with a separate 32-active-descriptor bound. Active requests remain pinned. Optional cache failure never blocks an original generation; exact Retry fails closed. Current-message generation remains available after reload/eviction.
+- Teardown cancels only cancellable runs, stops timers/subscriptions, and prevents a late reference preparation from starting a paid request. M4 generation records identify Retry origin run IDs. See [M4 contracts and verification](v3/m4-run-and-retry.md).
 - Foundation work through [PR #18](https://github.com/owler-tavern/context-image-generation/pull/18). Prior detailed evidence is retained in [pre-M2 status](v3/history/pre-m2-status.md); full audit traceability remains in [the plan](V3_IMPLEMENTATION_PLAN.md).
 - Physically removed appearance, story, cinematic, director, iteration and outfit runtime modules/loaders/jobs. Historical settings/chat metadata/files remain opaque and unchanged. Retained scene save/readback helpers were split out; new generation does not infer story state or retire old pending work without a confirmed replacement-state receipt.
 - Gallery clear/delete/trim only read historical ownership. Protected records, including inline associations and pending-operation dependencies, move into `legacy_gallery_archive` without appearance writes, migration uploads or deleting files. Unconfirmed saves retain originals for explicit session Restore; lossless/idempotent restoration handles missing IDs, conflicts and existing archives without duplicating moved payloads.
@@ -29,20 +34,20 @@ M2 removal and M3 saved setup/references are implemented. The full local Node su
 - Automatic 24-hour catalog freshness, manual Refresh, coalescing, revision checks and failure backoff. Last-good/manual/selected records survive failures and partial listings. Admission is 1,000 records / 2 MiB growth per connection; reads/pagination share 2 MiB / 5,000 entries / 15 seconds. Custom gateways without catalogs stay manual-only. No paid probes, automatic selection or host-key copying.
 - Google/OpenRouter use the host-owned status bridge, with its partial-inventory limitations disclosed. Unknown host IDs get a configured adapter only after explicit selection, without optional capability claims. Complete upstream listing needs compatible host support.
 - Reference order: clicked speaker, active character, persona, remaining group members, then optional previous image. Deduplicate/cap before reads; no cast heuristics. Missing optional images produce a notice. Opt-out during a held read strips bytes before dispatch; later opt-in cannot add uncaptured sources.
-- Generation record schema 1 writes bounded cleaned scene, artifact/origin, labels/IDs, requested/dispatched options, actual dimensions or null, outcome and reference descriptors. It excludes full chat/system text, keys and image bytes. Replay/Retry remains M4; Details rendering remains M7.
+- Generation record schema 1 writes bounded cleaned scene, artifact/origin, labels/IDs, requested/dispatched options, actual dimensions or null, outcome and reference descriptors. It excludes full chat/system text, keys and image bytes. Replay/Retry is now implemented in M4; Details rendering remains M7.
 - Current sanitized installed baseline: LinkAPI `gemini-nano-banana-3-c`, Gemini proxy, avatars on, previous image off, 16:9, saved 2K. An exact mocked real-entry regression preserves its route after refresh/reload, sends both avatars and 16:9, and retains 2K while omitting the unsupported resolution field. No installed keys/files were copied into tests or changed.
 
 ## Verification
 
-- Full local Node suite: **632 passed**, no failures/skips. Obsolete feature suites were removed with their implementations; retained persistence, security, decoding, admission and coordinator behavior remains covered.
-- Full local Chromium suite: **94 passed**, including real-entry generation, cancellation/stale/save recovery, safe media, legacy inertness, catalog/auth/route races, preference round trips, group references and live opt-out. The additional retired-provider inactive/credential-free conversion case passed separately.
+- M4 full local Node suite: **651 passed**, no failures/skips. Obsolete feature suites were removed with their implementations; retained persistence, security, decoding, admission and coordinator behavior remains covered.
+- M4 full local Chromium suite: **116 passed**, including real-entry generation, cancellation/stale/save recovery, safe media, legacy inertness, catalog/auth/route races, preference round trips, group references and live opt-out. The final UI/teardown slice passed 9/9; CI runs all 117 cases. M4 adds exact focused-scene replay, duplicate clicks, current/rotated keys, changed target/route/reference review, expiry/reload, cache fallback, queue/active cancellation, safe saving and teardown.
 - Source conversion inventory: zero Node test references to `index.js`. Active import traversal found no missing workspace modules; host imports are external. See [inventory](v3/source-test-inventory.md).
 - Independent review identified Gallery restoration preservation issues; corrected with a retained transaction and null-ID/conflict/archive regression. Final scoped review found no remaining P1/P2 after wrapped-settings and captured-record deletion fixes; nine Gallery transaction cases and four Gallery browser cases verify those edges. Desktop/phone keyboard and overflow checks passed; screenshots were inspected and checkbox/mobile layout issues corrected.
 - Publication: [PR #19](https://github.com/owler-tavern/context-image-generation/pull/19) targets `codex/v3`; merge requires the reviewed head and green Node/browser jobs. No live provider calls, paid quality tests or actual host patch was run.
 
 ## Open release gates and limits
 
-- M4–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
+- M5–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
 - LinkAPI gateway support for separate native system instructions remains unverified; retain the working shape. Browser destination checks cannot establish DNS-aware backend egress policy. Actual installed host version, persistence, CORS, output dimensions/likeness, touch and quality acceptance remain unverified.
 - Planning PNG clone footprint remains unresolved before main merge; no external asset upload/history rewrite occurred.
 - Unsaved paid-image bytes and unconfirmed Gallery restore history are session-only. Other host clients are outside this extension's write fences. Media payload limits do not cap total browser heap/decoded pixels.
@@ -57,7 +62,7 @@ M2 removal and M3 saved setup/references are implemented. The full local Node su
 
 ## Next action
 
-After the reviewed M2–M3 merge, implement M4 run subscription/UI and explicit Retry/replay through the existing kernel and recovery/target fences.
+After the reviewed M4 merge, implement M5 shared chat/Gallery viewing and downloading while preserving captured-target and safe-media ownership controls.
 
 ---
 

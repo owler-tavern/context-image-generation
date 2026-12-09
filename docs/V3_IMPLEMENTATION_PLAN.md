@@ -1,6 +1,6 @@
 # Context Image Generation v3 — Implementation Plan
 
-> Status: M2 removal and M3 saved setup/reference implementation are built; final engineering verification is recorded in STATUS.md. M4–M8 and live host/provider acceptance remain ahead.
+> Status: M4 run UI and explicit Retry are built; engineering verification is recorded in STATUS.md. M5–M8 and live host/provider acceptance remain ahead.
 > Date: 2026-12-08. Target branch: `codex/v3`. Target release: `3.0.0`.
 > Base: `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving its selected-passage/menu fix. `main` is still `1.7.1` (the premature v2.5 merge was reverted); see [Branching and release path](#branching-and-release-path).
 > Product owner decisions: five providers + Custom API, global host-avatar references, Preview + Gallery, removal of adjacent story tools, and all six UI concepts.
@@ -294,3 +294,9 @@ No product-scope question remains for the six approved concepts. Engineering mus
 - Automatic catalog caching is implemented with explicit host completeness limits in [automatic model discovery](v3/automatic-model-discovery.md). New IDs do not imply future protocol support or paid capability verification.
 - **Current sanitized installed baseline, read only on 2026-12-09:** LinkAPI `gemini-nano-banana-3-c`, `sillyTavernGeminiProxy`, avatar references on, previous image off, 16:9, saved 2K preference. The selected record is manual/configured Gemini-compatible with unknown optional capabilities. A mocked real-entry regression preserves this route after catalog refresh/reload, sends both avatars and 16:9, and retains 2K without sending an unsupported size option. The earlier `gemini-nano-banana-2.1-c` capture is historical, not the current model. No installed file/key was changed or included in a fixture; credentials are fictional.
 - The native system-authority boundary remains unverified for the LinkAPI gateway; see [network boundaries](v3/network-boundaries.md). DNS-aware backend enforcement, live host version, actual dimensions/likeness, quality acceptance and planning-image clone footprint remain release gates. They do not justify changing a working request shape or running an unrequested paid test.
+
+## December 9 M4 execution record
+
+M4 implements UX-3 and contracts 1/3/4/5 through the existing kernel. Coordinator subscriptions expose safe state/stage metadata after terminal facts are complete; opt-in telemetry invalidations carry no prompt/body. Run presentation, elapsed-time announcements, Cancel and recovery are covered in real-entry browser tests at 320/768/1024/1440 pixels. The replay descriptor store and comparison enforce the planned bounded session lifetime, changed-input review and current credentials without persisting images or secrets. Original generation remains usable when replay cannot be cached.
+
+The full retained Node suite passed 651 cases. A full 116-case browser run and final 9-case UI/teardown rerun passed; the final CI browser suite has 117 cases. Independent review found no remaining P1/P2 after fixes. [M4 contracts/evidence](v3/m4-run-and-retry.md) records the detailed boundaries. M5 viewing, M6 correction, M7 Details and M8 live acceptance/release remain ahead; no installed runtime or paid provider was changed/tested.

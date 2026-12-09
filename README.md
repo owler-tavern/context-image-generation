@@ -2,7 +2,7 @@
 
 Turn a roleplay message or selected passage into a scene image. Configure the connection once, then use the message wand or `/proimagine` (`/proimg`, `/geminiimg`).
 
-This is the **v3 development branch**. Saved setup, global references and Gallery are implemented through M3; the later run/Retry, viewer, correction and Details work remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
+This is the **v3 development branch**. Saved setup, global references, Gallery, run progress and explicit Retry are implemented through M4; viewer, correction and Details work remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
 
 This fork of [Elouann's original extension](https://github.com/elouannd/context-image-generation) adds LinkAPI support without changing the active Chat Completion profile. Credit for the original extension belongs to Elouann; the project uses The Unlicense. BlueOwler maintains the fork with manual direction and AI-assisted development using OpenAI Codex.
 
@@ -25,6 +25,12 @@ Settings actions never generate an image. Connection and model choices are saved
 - Custom API supports configured Images or Gemini-compatible methods, including a per-model method when both are enabled. A first unverified Custom generation requires explicit confirmation. Unsupported catalog endpoints stay manual-only; discovery never probes a paid generation endpoint.
 
 [Provider evidence](docs/PROVIDER_CATALOG.md) and [automatic discovery limits](docs/v3/automatic-model-discovery.md) distinguish configured routes, discovered IDs and live verification. A future model may require an adapter update even when its ID is listed.
+
+## Run status and Retry
+
+Each request shows preparation, provider waiting, saving and its result. Cancel affects only that request and becomes unavailable when saving starts. A save taking more than 15 seconds shows Still saving with Download; it keeps the existing image rather than generating another.
+
+For a network/busy failure, **Retry** explicitly sends a new request and may incur another charge. Exact replay is session-only (32 completed requests, 30 minutes idle). Changed or expired inputs require **Review current message**, showing the current scene/connection before a new request is confirmed. Reloading loses exact replay; the normal message wand still generates from the current message. Authentication/model failures link to relevant setup.
 
 ## References and Gallery
 

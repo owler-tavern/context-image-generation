@@ -28,6 +28,7 @@ function createAuthorityHarness(fakeKernel) {
     return {
         clickWand: () => handlers.wand({ prompt: 'current scene', sender: 'Mira', messageId: 2, focusText: null, target: { chatId: 'chat', messageId: 2, messageFingerprint: 'fp' } }),
         runSlash: (prompt) => handlers.slash(prompt),
+        clickRetry: (input) => entrypoints.generateFromRetry(input),
         navigatePastLastImage: async () => handleImageArrowNavigation({ owned: true, direction: 'next', currentIndex: 1, mediaLength: 2 }),
         renderMessageWithAutoPreviouslyEnabled: async () => {
             await handlers.characterRendered(7);
@@ -38,17 +39,18 @@ function createAuthorityHarness(fakeKernel) {
     };
 }
 
-test('only wand and slash actions reach the injected generation authority', async () => {
+test('only explicit wand, slash and Retry actions reach the injected generation authority', async () => {
     const dispatched = [];
     const fakeArtifact = { imageData: 'AA==', mimeType: 'image/png' };
     const fakeKernel = { generate: async request => (dispatched.push(request.source), { artifact: fakeArtifact, plan: {}, request }) };
     const harness = createAuthorityHarness(fakeKernel);
     await harness.clickWand();
     await harness.runSlash('a moonlit castle');
+    await harness.clickRetry({ originRunId: 'run:1', destination: 'message', prompt: 'current scene' });
     await harness.navigatePastLastImage();
     await harness.renderMessageWithAutoPreviouslyEnabled();
 
-    assert.deepEqual(dispatched, ['wand', 'slash']);
+    assert.deepEqual(dispatched, ['wand', 'slash', 'retry']);
     assert.deepEqual(harness.rendered, [7, 8]);
 
 });
@@ -67,6 +69,30 @@ test('wand and slash each reach the fake kernel exactly once', async () => {
     await harness.runSlash('castle');
 
     assert.deepEqual(counts, { wand: 1, slash: 1 });
+});
+
+test('Retry preserves the originating run and routes delivery through the kernel', async () => {
+    const requests = [];
+    const fakeKernel = {
+        async generate(request, { deliver }) {
+            requests.push(request);
+            const artifact = { imageData: 'AA==', mimeType: 'image/png' };
+            return { deliveryResult: await deliver({ artifact, request }) };
+        },
+    };
+    const harness = createAuthorityHarness(fakeKernel);
+
+    await assert.rejects(harness.clickRetry({ destination: 'message', prompt: 'scene' }), /original run ID/u);
+    await assert.rejects(harness.clickRetry({ originRunId: 'run:1', destination: 'attachment', prompt: 'scene' }), /Unsupported delivery destination/u);
+
+    const target = { chatId: 'chat', messageId: 2, messageFingerprint: 'fp' };
+    assert.equal(await harness.clickRetry({ originRunId: 'run:1', destination: 'message', prompt: 'scene', target }), true);
+    assert.equal(await harness.clickRetry({ originRunId: 'run:2', destination: 'preview-gallery', prompt: 'scene' }), 'data:image/png;base64,AA==');
+    assert.deepEqual(requests.map(({ source, originRunId, destination }) => [source, originRunId, destination]), [
+        ['retry', 'run:1', 'message'],
+        ['retry', 'run:2', 'preview-gallery'],
+    ]);
+    assert.deepEqual(requests[0].target, target);
 });
 
 test('rejected source values never reach a provider dispatcher', async () => {

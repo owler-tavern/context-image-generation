@@ -107,6 +107,34 @@ test('RunCoordinator terminal records contain normalized provider fields only', 
     assert.doesNotMatch(JSON.stringify(record), /Bearer|sk-secret|raw upstream body/);
 });
 
+test('telemetry listeners see provider stages and terminal errors without altering state observers', async () => {
+    const coordinator = createRunCoordinator();
+    const stateEvents = [];
+    coordinator.subscribe(event => stateEvents.push(event));
+    let terminal;
+    let sawProviderStage = false;
+    const dispose = coordinator.subscribe(event => {
+        const record = coordinator.get(event.runId);
+        if (event.kind === 'telemetry' && event.to === 'running') {
+            sawProviderStage = record.telemetry.some(item => item.stage === 'host-post');
+        }
+        if (!event.kind && event.to === 'failed') terminal = record;
+    }, { includeTelemetry: true });
+
+    const pending = coordinator.enqueue(plan('observation'), async (_signal, { telemetry }) => {
+        telemetry.record('host-post', 'started');
+        await Promise.resolve();
+        throw Object.assign(new Error('simulated provider failure'), { category: 'network', code: 'NETWORK' });
+    });
+    await assert.rejects(pending, { code: 'NETWORK' });
+    dispose();
+
+    assert.ok(sawProviderStage);
+    assert.deepEqual(stateEvents.map(event => event.to), ['queued', 'running', 'failed']);
+    assert.deepEqual(terminal.terminal.error, { category: 'network', code: 'NETWORK' });
+    assert.equal(terminal.telemetry.at(-1).status, 'failed');
+});
+
 test('RunCoordinator marks gallery-only persistence as stale instead of completed', async () => {
     const coordinator = createRunCoordinator();
     const result = await coordinator.enqueue(plan('stale'), async () => ({ persistence: { attached: false, stale: true }, stale: true }));
