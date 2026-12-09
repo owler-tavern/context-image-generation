@@ -154,3 +154,28 @@ test('rolls back when the production save gate reports safe false', async () => 
     assert.equal(calls.includes('rollback'), true);
     assert.equal(calls.some((entry) => entry?.gallery && entry.metadata?.reason === 'chat-changed'), true);
 });
+
+test('confirmed recovery chat save completes while optional Gallery remains pending', async () => {
+    const { options } = dependencies({ safe: true, message });
+    let generations = 0, galleryArgs;
+    options.generate = async () => { generations++; return { imageData: 'private-base64', mimeType: 'image/png', __cigRecoveryId: 'artifact-1' }; };
+    options.saveChat = async () => ({ saved: true });
+    options.addToGallery = (...args) => { galleryArgs = args; return new Promise(() => {}); };
+    const result = await Promise.race([
+        attachGeneratedImageSafely(options),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('optional Gallery blocked confirmed save')), 100)),
+    ]);
+    assert.equal(result, true);
+    assert.equal(generations, 1);
+    assert.deepEqual(galleryArgs, ['', message.mes, target.messageId, 'gallery/cig_1.png', { mimeType: 'image/png', galleryId: 'artifact-1', chatId: target.chatId }]);
+});
+
+test('optional Gallery failure reports a fixed safe notice without changing the confirmed save', async () => {
+    const { calls, options } = dependencies({ safe: true, message });
+    options.generate = async () => ({ imageData: 'private-base64', mimeType: 'image/png', __cigRecoveryId: 'artifact-1' });
+    options.addToGallery = () => { throw new Error('private error'); };
+    assert.equal(await attachGeneratedImageSafely(options), true);
+    await new Promise(resolve => setImmediate(resolve));
+    const notices = calls.filter(call => call?.notify).map(call => call.notify);
+    assert.deepEqual(notices, ['The image was saved to the chat, but its optional Gallery entry could not be saved.']);
+});

@@ -510,7 +510,7 @@ test('reference and provider dependencies cannot obtain the private commit capab
     assert.equal(Object.hasOwn(referenceContext, 'beginCommit'), false);
     assert.equal(Object.hasOwn(dispatchContext, 'beginCommit'), false);
     assert.deepEqual(Object.keys(referenceContext).sort(), ['runId', 'signal', 'telemetry']);
-    assert.deepEqual(Object.keys(dispatchContext).sort(), ['runId', 'signal', 'telemetry']);
+    assert.deepEqual(Object.keys(dispatchContext).sort(), ['retainArtifact', 'runId', 'signal', 'telemetry']);
     assert.equal(deliveryCalls, 0);
 });
 
