@@ -4,9 +4,12 @@
 Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
 
 ## Current milestone
-M1b paid-image recovery implementation after merged [PR #14](https://github.com/owler-tavern/context-image-generation/pull/14). Contracts 8–9 now have a session store, pre-dispatch admission, Save again / Download / Discard controls, and indeterminate-save reconciliation. Full verification: 1,092 Node tests and 29 Chromium browser tests pass; the final callback extraction also passes 23 focused tests. Independent Sol review reports no remaining P1/P2 in this slice; 55 focused tests and a GC retention check passed. Other M1b security work and M0.5 conversion remain open; M2 has not started. No v3 release or live installation change.
+M1b input-boundary hardening after merged [PR #15](https://github.com/owler-tavern/context-image-generation/pull/15). This slice replaces the scene tokenizer's backtracking path, caps each cleaned input at 102,400 UTF-16 code units, and guards retained provider/model/connection/discovery maps against inherited entries and dangerous writes. Full verification passed: 1,108 Node tests and 37 Chromium browser cases. Independent Sol review found no open P1/P2 in this slice; 40 focused tests cover the reported malformed-input regressions. Other M1b security work and M0.5 conversion remain open; M2 has not started. No v3 release or installed-extension change.
 
 ## Completed
+- Merged PR #15 after rechecking its exact head, independent review, and all four green Node/browser CI checks. Paid-image recovery contracts 8–9 are on codex/v3; the session-only and admission limits remain documented in docs/v3/paid-image-recovery.md.
+- Replaced overlapping HTML/summary parsing with forward scanning, precomputed boundaries, and amortized omission-stack removal. Inputs over the per-source cap fail before cleanup or paid dispatch with a fixed actionable error; stored chat text is unchanged.
+- Provider/adapter/catalog/transport/native-parser reads require own entries. Provider metadata drops dangerous keys; model-record, selected-connection, credential and discovery-state accessors guard own containers/entries. Forbidden persisted map keys are not written; inherited settings cannot become a custom route.
 - Added private pending-image ownership before paid dispatch, canonical MIME/file checkpoints, stable artifact IDs, exact captured-chat/Gallery readback receipts, and save retries without provider calls. Download retains recovery ownership.
 - Delivery waits 15 seconds before becoming save-indeterminate and releasing its generation slot. The unresolved write retains its chat fence and bytes until actual settlement; stale/late work cannot attach after a chat lifecycle change.
 - Recovery controls are independent of optional Gallery settings, keyboard accessible and checked at 320/768/1024/1440 pixels. Unsaved bytes are session-only, with reload/leave warnings and teardown cleanup.
@@ -61,7 +64,7 @@ M1b paid-image recovery implementation after merged [PR #14](https://github.com/
 - M1a remains partial: accumulated stored-catalog limits, other provider response/error readers, dual-method local HTTP warnings, DNS-aware host enforcement and remaining audit cases are open. Incoming catalog bounds do not cap an accumulated stored union. The generation-download deadline is now removed; no claim that all media readers are safe.
 - M0 release order is decided. The planning-image clone footprint remains open under the asset relocation plan; no asset upload/removal, main merge/tag or history rewrite has occurred.
 - The original failed workflow is historical; its inherited failures are fixed on v3. Git CLI push was rejected because its credentials belong to a different account; publication used the connected GitHub account with repository write permission.
-- All audit rows except ENG-CRIT-1 remain planned/open until independently fixed or removed with regression evidence. No claim of full security closure.
+- Audit rows remain open until independently fixed or removed with regression evidence. The verified paid-image recovery and scene-parser slices do not close all of M1b. SEC-LOW-2 remains partial until M2 makes historical appearance/chat-canon paths inert and secures any retained read-only ownership lookup. No claim of full security closure.
 - Installed LinkAPI model/transport/avatar preferences are captured above. Host version, live generation, provider dimensions/likeness and correction quality remain unverified by the agent. The user's working LinkAPI flow remains the regression baseline.
 - Installed extension/host binaries and original local audit file are unchanged. Release manifest still says 2.5.0; v3.0.0 is the target, not a shipped release.
 
@@ -76,7 +79,7 @@ M1b paid-image recovery implementation after merged [PR #14](https://github.com/
 - No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
 
 ## Next action
-Land the reviewed M1b paid-image recovery slice, then finish remaining retained-path M1b security work and M0.5 production bridges before M2. M3 automatic model discovery includes Google, OpenAI, OpenRouter, LinkAPI and Custom API. All six approved UI concepts remain in scope; this recovery slice supplies their required persistence foundation.
+Land the reviewed M1b input-boundary slice, then finish retained-path text-safe toasts, credential isolation/redaction, Gallery/media reads, debug opt-in and bounded persistence retries, plus M0.5 production bridges before M2. M3 automatic model discovery includes Google, OpenAI, OpenRouter, LinkAPI and Custom API. All six approved UI concepts remain in scope; this recovery slice supplies their required persistence foundation.
 
 ---
 

@@ -75,3 +75,14 @@ test('safe error log fields never include provider response text', () => {
     });
     assert.equal(Object.hasOwn(getSafeProviderErrorLogFields(normalized), 'technicalMessage'), false);
 });
+
+
+test('oversized scene errors stay actionable without echoing input or provider response', () => {
+    const error = Object.assign(new Error('<img src=x onerror=attack()> private scene'), { code: 'SCENE_INPUT_TOO_LARGE' });
+    const normalized = normalizeProviderError(error, { ...context, responseText: 'private provider response' });
+    assert.equal(normalized.category, 'input');
+    assert.equal(normalized.userMessage, 'Scene text is too long to process. Shorten it and try again.');
+    assert.equal(normalized.technicalMessage, normalized.userMessage);
+    assert.equal(normalized.code, 'SCENE_INPUT_TOO_LARGE');
+    assert.equal(attachNormalizedProviderError(error, context).message, normalized.userMessage);
+});
