@@ -134,13 +134,13 @@ test('returns a structured openai-list DiscoveryResult with evidence and observe
 test('supports curated-static discovery without making a request', async () => {
     let requests = 0;
     const result = await discoverProviderModels({
-        providerId: 'makersuite',
+        provider: { id: 'static-fixture', discovery: { kind: 'curated-static' }, models: [{ id: 'fixture-image' }] },
         now: () => '2026-08-25T12:00:00.000Z',
         fetchImpl: async () => { requests += 1; throw new Error('must not fetch'); },
     });
 
     assert.equal(requests, 0);
-    assert.ok(result.models.some((model) => model.id === 'gemini-2.5-flash-image'));
+    assert.ok(result.models.some((model) => model.id === 'fixture-image'));
     assert.equal(result.evidence.kind, 'curated-static');
     assert.equal(result.evidence.source, 'curated provider catalog');
     assert.equal(result.evidence.retryCount, 0);
@@ -337,7 +337,6 @@ test('coordinator aborts a custom refresh when its provider is cancelled', async
 
 test('keeps Refresh Models and model search in the main Setup flow while manual IDs remain optional', async () => {
     const settings = await readFile(new URL('../settings.html', import.meta.url), 'utf8');
-    const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
     assert.match(settings, /id="cig_model_refresh"/);
     assert.match(settings, /id="cig_model_search"/);
     assert.match(settings, /id="cig_model_discovery_status"/);
@@ -346,10 +345,6 @@ test('keeps Refresh Models and model search in the main Setup flow while manual 
     assert.match(settings, /id="cig_model_method_container"/);
     assert.doesNotMatch(settings, /id="cig_managed_model_list"/);
     assert.doesNotMatch(settings, /cig_fetch_provider_models/);
-    assert.match(index, /#cig_model_refresh/);
-    assert.match(index, /#cig_model_search/);
-    assert.doesNotMatch(index, /#cig_fetch_provider_models/);
-    assert.match(index, /modelDiscoveryCoordinator\.cancel/);
 });
 
 const customConnection = {

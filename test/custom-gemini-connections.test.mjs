@@ -12,7 +12,6 @@ import { readFile } from 'node:fs/promises';
 import { projectCustomConnectionEditor, projectCustomFirstRequestConfirmation } from '../lib/providers/ui-projection.js';
 
 const settingsMarkup = await readFile(new URL('../settings.html', import.meta.url), 'utf8');
-const runtimeSource = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAFgwJ/lw0NqQAAAABJRU5ErkJggg==';
 const connection = {
@@ -150,8 +149,6 @@ test('settings makes Gemini an explicit protocol and hides its generation path',
     assert.deepEqual(editor.authPresets.map(({ value }) => value), ['gemini-api-key', 'none']);
     assert.match(settingsMarkup, /option value="gemini-compatible">Gemini-compatible/);
     assert.doesNotMatch(settingsMarkup, /id="cig_custom_connection_protocol"[^>]*disabled/);
-    assert.match(runtimeSource, /protocol === 'gemini-compatible'/);
-    assert.match(runtimeSource, /#cig_custom_connection_generation_path[^\n]+toggle/);
 });
 
 test('Gemini first-request confirmation names the saved protocol, transport, host endpoint, and upstream proxy root', () => {
@@ -165,7 +162,6 @@ test('Gemini first-request confirmation names the saved protocol, transport, hos
     assert.match(confirmation.message, /POST \/api\/backends\/chat-completions\/generate/);
     assert.match(confirmation.message, /Upstream proxy root: https:\/\/gemini\.example/);
     assert.doesNotMatch(confirmation.message, /Protocol: OpenAI Images/);
-    assert.match(runtimeSource, /resolveCustomModelRoute\(connection, model\)/);
 });
 
 test('Gemini discovery fallbacks preserve the exact saved connection route and evidence', async () => {

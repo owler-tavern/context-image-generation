@@ -1,3 +1,9 @@
+import { rememberModelPreferences } from './lib/model-preferences.js';
+import { createGenerationRecord } from './lib/scene-generation/generation-record.js';
+import { createCatalogRefreshController, catalogRefreshRevision, bumpCatalogAuthRevision, assertCatalogAdmission } from './lib/providers/catalog-refresh.js';
+import { convertLegacyProviderToCustom, clearLegacyProviderKey } from './lib/providers/legacy-provider.js';
+import { galleryArtifactId } from './lib/gallery/legacy-ownership.js';
+import { stageGalleryMutation, stageGalleryRestoration, persistGalleryMutation } from './lib/gallery/transactions.js';
 import { scenePendingRecordKey, findScenePendingRecord, queueScenePendingRecord, removeScenePendingRecord } from './lib/scene-generation/scene-pending-records.js';
 import { readHostImage } from './lib/scene-generation/host-images.js';
 import { createHostImageViews } from './lib/ui/host-image-views.js';
@@ -58,7 +64,6 @@ import { captureWandGenerationInput } from './lib/rp-wand.js';
 import { createSceneGenerationKernel } from './lib/scene-generation/kernel.js';
 import { createMessageDeliveryAdapter, createPreviewGalleryDeliveryAdapter } from './lib/scene-generation/delivery.js';
 import { createProductionGenerationEntrypoints, registerProductionGenerationEntrypoints } from './lib/scene-generation/production-entrypoints.js';
-import { captureReferenceContributorSnapshot, createCapturedReferenceContributors, createReferenceContributorPipeline } from './lib/scene-generation/reference-contributors.js';
 import { buildGenerationKey, getMessageFingerprint, validateMessageTarget } from './lib/rp-target.js';
 import { attachNormalizedProviderError, getSafeProviderErrorLogFields, normalizeProviderError } from './lib/providers/errors.js';
 import { createChatLifecycleEpoch } from './lib/rp-lifecycle.js';
@@ -66,116 +71,27 @@ import { createGenerationPlan, mapAspectRatioToImageSize } from './lib/generatio
 import { inspectGenerationPlan } from './lib/providers/preflight.js';
 import { serializeDiagnosticsExport } from './lib/providers/diagnostics.js';
 import { migrateProviderSettings } from './lib/providers/settings-migration.js';
-import { appearanceLibraryEquivalent, extraStoryToolsEquivalent, loadExtensionSettings, persistExtensionSettings, providerSettingsEquivalent, removeRetiredGenerationDeadline, replaceWhenChanged } from './lib/settings-migration-change.js';
+import { loadExtensionSettings, persistExtensionSettings, providerSettingsEquivalent, removeRetiredGenerationDeadline, replaceWhenChanged } from './lib/settings-migration-change.js';
 import { resolveCustomModelRoute, customModelRouteRevision, connectionRevision, createCustomConnectionId, customCredentialRef, isCurrentCustomDiscoveryCompletion, migrateCustomConnections, nextCustomDiscoveryEvidence, projectCurrentCustomDiscoveryState, removeCustomConnectionFromSettings, selectCustomConnection, upsertCustomConnection, validateCustomConnection } from './lib/providers/custom-connections.js';
 import { activateImageConnection, rememberImageModel, projectSetupModels } from './lib/setup-connection-state.js';
 import { deriveSetupReadiness, formatSetupRuntimeIssue, normalizeSettingsTab, projectImageSizePreference, projectReferencePreferences, projectSetupTabStatus, resolveInitialSettingsTab } from './lib/settings-ui.js';
 import { createAccessibleDialogController } from './lib/gallery-dialog.js';
 import { canIncrementallyPrependGalleryItem, createGalleryRenderState, reindexGalleryTileActionTargets } from './lib/gallery-render-state.js';
 import { handleImageArrowNavigation, handleImageGesture, scheduleImageArrowConfiguration } from './lib/rp/image-navigation.js';
-import { captureCanonForGeneration, isCanonReferenceOmission, notifyBrokenCanon, resolveHostAvatarIdentityReferences, selectSceneRelevantAvatarReferences } from './lib/rp/canon-generation-capture.js';
 import { buildGenerationMessages, buildReferenceMessageParts, materializeHostAvatarReferenceAssets } from './lib/rp/reference-message-parts.js';
 import { enforcePreviousImagePolicy, projectSelectedReferenceAssets } from './lib/rp/reference-policy.js';
 import { POPUP_RESULT, POPUP_TYPE, Popup } from '../../../popup.js';
-import {
-    addAppearanceLook,
-    buildAppearanceReferenceCandidates,
-    galleryArtifactKey,
-    listAppearanceIdentityChoices,
-    materializeAppearanceAssets,
-    migrateAppearanceLibrary,
-    listVisibleAppearanceEntries,
-    applyGalleryImageDeletion,
-    getProtectedGalleryArtifactIds,
-    trimGalleryToLimit,
-    planGlobalLookDeletion,
-    projectAppearanceLookActionState,
-} from './lib/rp/appearance-library.js';
-import { deleteAppearanceAssetFile, deleteAppearanceFile } from './lib/rp/appearance-assets.js';
-import { CHAT_CANON_KEY, chatCanonRevisionFingerprint, clearChatIdentityPin, getChatAppearanceSource, getChatBinding, getChatCastOverrides, getChatIdentityPin, getChatWandPreferences, migrateChatCanon, selectLookForChat, setChatAppearanceSource, setChatBinding, setChatCastOverride, setChatIdentityPin, setChatLock, setChatWandPreferences } from './lib/rp/chat-canon.js';
-import { enqueueLibraryMutation, persistChatCanonMetadata, persistVerifiedChatMutation, readPersistedExtensionLibrary, reconcilePendingOperation, verifyPersistedChatBinding, verifyPersistedChatMediaLink, verifyPersistedExtensionLibrary, verifyPersistedGalleryArtifact, verifyPersistedGalleryClear, verifyPersistedVisibleCanonPending } from './lib/rp/persistence-verifier.js';
-import { persistOrphanCleanupRecovery, reconcileAppearanceOperations, runRebasedLibraryMutation } from './lib/rp/appearance-operations.js';
-import { createAppearanceFeatureController, runRememberAppearance } from './lib/rp/appearance-runtime.js';
-import { runGlobalLookDeletion, runStopUsingInChat } from './lib/rp/appearance-removal.js';
-import { runClearGalleryPreservingLooks } from './lib/rp/appearance-migration.js';
-import { buildVisibleCanonMediaArtifactId, linkVisibleCanonGalleryArtifact, linkVisibleCanonMediaArtifact } from './lib/rp/visible-canon.js';
-import { createVisibleCanonPendingState, finalizeVisibleCanonPendingReplay, queueVisibleCanonPending, reconcileVisibleCanonPendingLink, resumeVisibleCanonPending, splitVisibleCanonPendingByChat } from './lib/rp/visible-canon-persistence.js';
-import { buildAppearanceTruths, buildContinuityReferenceCandidates, projectContinuityShelf } from './lib/rp/continuity-shelf.js';
-import { buildSceneGenerationSnapshot, createSceneArtifactMetadata, createSceneStatePending, persistAcceptedSceneState, SCENE_STATE_METADATA_KEY } from './lib/rp/scene-generation.js';
+import { createSceneArtifactMetadata, createSceneStatePending, persistAcceptedSceneState, SCENE_STATE_METADATA_KEY } from './lib/scene-generation/scene-persistence.js';
 import { saveGroupChat } from '../../../group-chats.js';
-import { renderCastCorrectionControls, CAST_CORRECTION_SETTINGS_CSS } from './lib/rp/cast-settings-ui.js';
-import { projectReferenceReadiness, renderReferenceReadiness, REFERENCE_READINESS_CSS } from './lib/rp/reference-readiness.js';
 import { compactReferenceReceipt, REFERENCE_RECEIPT_CSS } from './lib/rp/reference-receipt.js';
-import { createOptionalFeatureLoader } from './lib/optional-feature-loader.js';
-import { createOptionalFeatureLifecycle } from './lib/optional-feature-lifecycle.js';
 
 const extensionName = 'context-image-generation';
 const toastr = createTextNotifications(globalThis.toastr);
 const debugLog = createDiagnosticLogger({ enabled: () => extension_settings[extensionName]?.debug_logging === true });
 const extensionFolderPath = `scripts/extensions/third-party/${extensionName}`;
-const STORY_MEMORY_SETTINGS_KEY = 'story_memory';
-const CINEMATIC_AUTOMATION_KEY = 'cinematicAutomation';
-const optionalFeatureLoader = createOptionalFeatureLoader({
-    storyMemory: async () => {
-        const [ui, runtime] = await Promise.all([
-            import('./lib/rp/story-memory-ui.js'),
-            import('./lib/rp/story-memory-runtime.js'),
-        ]);
-        return { ...ui, ...runtime };
-    },
-    cinematic: async () => {
-        const [runtime, ui] = await Promise.all([
-            import('./lib/rp/cinematic-runtime.js'),
-            import('./lib/rp/cinematic-ui.js'),
-        ]);
-        return { ...runtime, ...ui };
-    },
-});
-let storyMemoryFeature = null;
-let cinematicFeature = null;
-
-async function ensureStoryMemoryFeature() { storyMemoryFeature = await optionalFeatureLoader.load('storyMemory'); return storyMemoryFeature; }
-async function ensureCinematicFeature() { cinematicFeature = await optionalFeatureLoader.load('cinematic'); return cinematicFeature; }
-const optionalFeatureError = (error, operation) => showGenerationError(error, operation);
-const storyMemoryLifecycle = createOptionalFeatureLifecycle({
-    load: ensureStoryMemoryFeature,
-    setup: (feature) => createStoryMemorySurface(feature),
-    teardown: () => { storyMemorySurfaceMount?.destroy?.(); storyMemorySurfaceMount = null; storyMemoryController = null; pendingStoryMemoryContinuation = null; },
-    onError: (error) => optionalFeatureError(error, 'Load Story Memory'),
-});
-const cinematicLifecycle = createOptionalFeatureLifecycle({
-    load: ensureCinematicFeature,
-    setup: (feature) => createCinematicSurface(feature),
-    teardown: () => { cinematicRuntime?.destroy?.(); cinematicRuntime = null; cinematicUiController = null; $('.cig_cinematic_suggestion').remove(); },
-    onError: (error) => optionalFeatureError(error, 'Load Cinematic'),
-});
-const DEFAULT_EXTRA_STORY_TOOLS = Object.freeze({ schema: 1, enabled: false, storyMemory: false, appearanceMemory: false, cinematic: false, iteration: false, gallery: false });
-
-function normalizeExtraStoryTools(value) {
-    const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-    return {
-        ...DEFAULT_EXTRA_STORY_TOOLS,
-        enabled: source.enabled === true,
-        storyMemory: source.storyMemory === true,
-        appearanceMemory: source.appearanceMemory === true,
-        cinematic: source.cinematic === true,
-        iteration: source.iteration === true,
-        gallery: source.gallery === true,
-    };
-}
-
-function extraStoryTools() {
-    const settings = extension_settings[extensionName] || {};
-    return normalizeExtraStoryTools(settings.extra_story_tools);
-}
-
-function extraStoryToolEnabled(name) {
-    const extras = extraStoryTools();
-    return extras.enabled === true && extras[name] === true;
-}
-
 const defaultSettings = {
     debug_logging: false,
+    show_all_models: true,
     provider: 'makersuite',
     model: 'gemini-2.5-flash-image',
     linkapi_key: '',
@@ -187,8 +103,6 @@ const defaultSettings = {
     custom_connections: { schema: 1, connections: {}, models: {}, evidence: {}, modelEvidence: {}, confirmations: {} },
     custom_connection_keys: {},
     custom_connection_editor_id: '',
-    extra_story_tools: { schema: 1, enabled: false, storyMemory: false, appearanceMemory: false, cinematic: false, iteration: false, gallery: false },
-    cinematic_automation_sessions: { schema: 1, chats: {} },
     aspect_ratio: '1:1',
     image_size: '',
     thinking_level: 'auto',
@@ -199,31 +113,18 @@ const defaultSettings = {
     previous_image_opt_in_version: 1,
     system_instruction: 'You are an image generation assistant. When reference images are provided, they represent the characters in the story. Generate an illustration that depicts the scene described in the prompt while maintaining the art style and appearance of the reference characters. You are not obligated to include both characters - if the scene depicts only one character alone, illustrate them alone. When available, you can use the internet to search for reference pictures and information to improve the accuracy and quality of your generations.',
     gallery: [],
-    [STORY_MEMORY_SETTINGS_KEY]: { schema: 2, artifacts: {}, collections: {} },
-    visible_canon_pending: {},
-    rp_library: { schema: 1, identities: {}, assets: {}, preferences: {} },
     scene_state_pending: { schema: 1, pending: {} },
-    cinematic_automation: { schema: 1, enabled: false, mode: 'balanced', budgetType: 'generations', generationLimit: 5, costCeiling: null },
 };
 
 const MAX_GALLERY_SIZE = 50;
 const generationCoordinator = createRunCoordinator({ resourceKey: plan => plan?.persistenceKey || (plan?.target?.chatId ? `chat:${plan.target.chatId}` : null) });
+let pendingWandSelection = null;
 let lastGenerationPlanInspection = null;
 let setupRuntimeIssue = null;
 let hostCompatibilityRequest = null;
 const hostCompatibilityCache = new Map();
-let storyMemoryController = null;
-let storyMemorySurfaceMount = null;
-let storyMemoryLoadPromise = null;
-let storyMemoryLoadCapture = null;
-let pendingStoryMemoryContinuation = null;
-let cinematicRuntime = null;
-let cinematicUiController = null;
-let imagesCastSettingsStale = true;
-let pendingRecoveryScheduled = false;
-function galleryIsVisible() {
-    return (extraStoryToolEnabled('gallery') || hasRecoveryImages()) && imagesCastSettingsAreVisible();
-}
+function galleryIsVisible() { return $('#cig_settings_panel_images_cast').prop('hidden') === false; }
+
 function hasRecoveryImages() {
     return (extension_settings[extensionName]?.gallery || []).some(item => item?.sourceMetadata?.attachmentStatus === 'not-attached');
 }
@@ -242,9 +143,12 @@ generationCoordinator.subscribe(() => {
     updateGenerationCancellationControl();
 });
 const pendingArtifacts = createPendingArtifactStore();
+const pendingGenerationRecords = new Map();
+pendingArtifacts.subscribe(() => { const ids = new Set(pendingArtifacts.list().map(item => item.id)); for (const id of pendingGenerationRecords.keys()) if (!ids.has(id)) pendingGenerationRecords.delete(id); });
 const galleryImageDisposers = new WeakMap();
 const galleryImageViews = createHostImageViews({ read: (item, { signal }) => readHostImage(galleryImageSource(item), { kind: 'gallery', signal }) });
 const enqueueGalleryWrite = createPersistenceFence();
+let uncertainGalleryMutation = null;
 const enqueueChatWrite = createKeyedPersistenceFence();
 const sceneRetryEntries = new Map();
 const sceneStateRetries = createScenePersistenceRetries({
@@ -311,6 +215,7 @@ async function persistPendingToGallery(id) {
     }
     await addToGallery(artifact.imageData, metadata.prompt || '', metadata.target?.messageId ?? null, path, {
         galleryId: id, mimeType: artifact.mimeType, chatId: metadata.chat?.chatId || null,
+        ...(pendingGenerationRecords.has(id) ? { generationRecord: pendingGenerationRecords.get(id) } : {}),
         attachmentStatus: 'not-attached', reason: 'save-recovery',
     });
     return path;
@@ -442,6 +347,7 @@ function getProviderApiKey(settings, providerId) {
 }
 
 function setProviderApiKey(settings, providerId, value) {
+    if (getProviderApiKey(settings, providerId) !== value) { bumpCatalogAuthRevision(settings, providerId); catalogRefresh.cancel(providerId); }
     if (!isSafeMapKey(providerId)) return;
     if (!Object.hasOwn(settings, 'provider_keys') || !settings.provider_keys || typeof settings.provider_keys !== 'object' || Array.isArray(settings.provider_keys)) settings.provider_keys = {};
     settings.provider_keys[providerId] = value;
@@ -555,6 +461,7 @@ function setProviderDiscoveryState(settings, providerId, result) {
 }
 
 function cancelModelDiscovery(providerId) {
+    catalogRefresh.cancel(providerId);
     modelDiscoveryUiSequence += 1;
     return cancelModelRefreshUi($, {
         providerId,
@@ -564,158 +471,59 @@ function cancelModelDiscovery(providerId) {
 
 // --- LinkAPI ChatGPT (gpt-image) helpers (pure, text-prompt only) ---
 
-function isOpenAiImageModel(model) {
-    return /^(gpt-image|dall-e)/i.test(model || '');
-}
-
-const mapAspectRatioToSize = mapAspectRatioToImageSize;
-
-function extractPromptText(messages) {
-    const parts = [];
-    for (const msg of messages || []) {
-        if (Array.isArray(msg.content)) {
-            for (const part of msg.content) {
-                if (part && part.type === 'text' && part.text) {
-                    parts.push(part.text);
-                }
-            }
-        } else if (typeof msg.content === 'string' && msg.content) {
-            parts.push(msg.content);
-        }
-    }
-    return parts.join('\n\n');
-}
-
-function parseImagesResponse(json) {
-    const item = json && Array.isArray(json.data) ? json.data[0] : null;
-    return { b64: (item && item.b64_json) || null, url: (item && item.url) || null };
-}
-
-/*
-async function requestOpenAiImages({ apiKey, model, prompt, size, baseUrl, providerId = 'unknown', signal }) {
-    const response = await fetch(`${baseUrl}/images/generations`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey || ''}`,
-        },
-        body: JSON.stringify(buildOpenAiImagesRequest({
-            model,
-            prompt,
-            size,
-            responseFormat: 'b64_json',
-        })),
-        signal,
-    });
-
-    if (!response.ok) {
-        const errorText = await response.text();
-        let message = `API Error: ${response.status}`;
-        try {
-            const json = JSON.parse(errorText);
-            message = json.error?.message || json.message || message;
-        } catch (e) { }
-        const providerError = attachNormalizedProviderError(new Error(message), {
-            providerId,
-            modelId: model,
-            status: response.status,
-            responseText: errorText,
-        });
-        debugLog.error('openai-failed', getSafeProviderErrorLogFields(providerError));
-        throw providerError;
-    }
-
-    const { b64, url: imageUrl } = parseOpenAiImagesResponse(await response.json());
-    if (b64) {
-        return { imageData: b64, mimeType: 'image/png' };
-    }
-
-    return await downloadImageData(imageUrl, { signal });
-}
-*/
-async function fetchManagedProviderModels() {
+const catalogRefresh = createCatalogRefreshController();
+async function fetchManagedProviderModels({ automatic = false } = {}) {
     const settings = extension_settings[extensionName];
     const providerId = settings.provider || 'makersuite';
-    const discoveryState = getProviderDiscoveryState(settings, providerId);
-    const ui = projectSelectedProviderUi(settings, providerId, settings.model, {
-        localEntries: getProviderModelEntries(settings, providerId),
-        discoveryEvidence: discoveryState.evidence,
-        discoveryWarning: discoveryState.warning,
-    });
-    if (!ui?.modelDiscovery?.refreshEnabled) {
-        if (ui?.modelDiscovery?.disabledReason) toastr.info(ui.modelDiscovery.disabledReason, 'Context Image Generation');
-        return;
-    }
-
+    const custom = getCustomConnection(settings, providerId);
+    const provider = getProviderDefinition(providerId);
+    if ((!custom && !provider) || custom?.enabled === false) return;
     const key = getProviderApiKey(settings, providerId);
-    const customConnection = getCustomConnection(settings, providerId);
-    const catalogRequiresKey = customConnection ? (customConnection.catalogAuth ? customConnection.catalogAuth !== 'none' : Boolean(customConnection.credentialRef)) : ui.requiresApiKey;
-    if (catalogRequiresKey && !key) {
-        toastr.warning(`Enter a ${ui.label} key first.`, 'Context Image Generation');
-        return;
-    }
-
-    const capturedCustomRevision = customConnection ? connectionRevision(customConnection) : '';
-    const refreshToken = ++modelDiscoveryUiSequence;
-    const fetchButtons = $('#cig_model_refresh');
-    setBusyState(fetchButtons, true, { busyTitle: 'Refreshing models…' });
+    $('#cig_catalog_status').text('Your saved model list is available. Catalog entries are unverified until generation succeeds.');
+    $('#cig_settings').attr('data-cig-catalog-pending', 'true');
+    const requiresKey = custom ? (custom.catalogAuth ? custom.catalogAuth !== 'none' : Boolean(custom.credentialRef)) : Boolean(provider.credentialKey);
+    if (requiresKey && !key) { $('#cig_settings').attr('data-cig-catalog-pending', 'false'); return; }
+    const revisionFor = current => catalogRefreshRevision(custom ? connectionRevision(getCustomConnection(current, providerId)) : providerId, ownValue(current.catalog_auth_revisions, providerId));
+    const revision = revisionFor(settings);
+    const current = () => (extension_settings[extensionName].provider || 'makersuite') === providerId && revisionFor(extension_settings[extensionName]) === revision;
+    if (!automatic) setBusyState($('#cig_model_refresh'), true, { busyTitle: 'Refreshing models…' });
     try {
-        const result = customConnection
-            ? await modelDiscoveryCoordinator.refreshCustom(providerId, {
-                connection: customConnection,
-                authPreset: customConnection.catalogAuth || (customConnection.credentialRef ? (customConnection.protocol === 'gemini-compatible' ? 'gemini-api-key' : 'bearer') : 'none'),
-                credential: key,
-                existingEvidence: getCustomConnectionStore(settings).evidence[providerId],
-                savedModels: getProviderModelEntries(settings, providerId),
-                fetchImpl: fetch,
-            })
-            : await modelDiscoveryCoordinator.refresh(providerId, { apiKey: key });
-        const currentSettings = extension_settings[extensionName];
-        const currentProviderId = currentSettings.provider || 'makersuite';
-        if (result?.stale || refreshToken !== modelDiscoveryUiSequence || currentProviderId !== providerId) return;
-        if (customConnection && !isCurrentCustomDiscoveryCompletion({
-            providerId,
-            capturedRevision: capturedCustomRevision,
-            result,
-            currentProviderId,
-            currentConnection: getCustomConnection(currentSettings, providerId),
-        })) return;
-        setProviderModelRecords(currentSettings, providerId, customConnection
-            ? mergeCustomDiscoveryModelRecords(getProviderModelEntries(currentSettings, providerId), result, customConnection)
-            : mergeDiscoveryModelRecords(getProviderModelEntries(currentSettings, providerId), result, providerId));
-        setProviderDiscoveryState(currentSettings, providerId, result);
-        updateModelDropdown();
-        renderModelManager();
-        saveSettingsDebounced();
-        if (result.warning) {
-            setSetupRuntimeIssue(result.warning, 'Provider model discovery');
-            toastr.warning(`${result.warning.userMessage} Your current model list was kept.`, 'Context Image Generation');
-        }
-        else {
-            const outcome = getDiscoveryRefreshMessage(result);
-            toastr[outcome.level](outcome.message, 'Context Image Generation');
-        }
-    } catch (error) {
-        if (error?.code === 'MODEL_CATALOG_CAPACITY') { showGenerationError(error); return; }
-        setSetupRuntimeIssue(error, 'Provider model discovery');
-        const safeError = normalizeProviderError(error, { providerId, modelId: settings.model });
-        toastr.error(`${safeError.userMessage} Your current model list was kept.`, 'Context Image Generation');
-    } finally {
-        if (refreshToken === modelDiscoveryUiSequence) {
-            setBusyState(fetchButtons, false);
-            updateModelDropdown();
+        const outcome = await catalogRefresh.refresh({ connectionId: providerId, revision, state: ownValue(settings.catalog_refresh, providerId), force: !automatic, isCurrent: current,
+            discover: signal => custom ? discoverCustomConnectionModels({ connection: custom, credential: key,
+                authPreset: custom.catalogAuth || (custom.credentialRef ? (custom.protocol === 'gemini-compatible' ? 'gemini-api-key' : 'bearer') : 'none'),
+                existingEvidence: getCustomConnectionStore(settings).evidence[providerId], savedModels: getProviderModelEntries(settings, providerId), fetchImpl: fetch, signal })
+                : discoverProviderModels({ providerId, apiKey: key, fetchImpl: fetch, getRequestHeaders, signal }),
+            commit: ({ result, state }) => {
+                const active = extension_settings[extensionName];
+                if (!result.warning) {
+                    const existing = getProviderModelEntries(active, providerId);
+                    let merged = custom ? mergeCustomDiscoveryModelRecords(existing, result, custom) : mergeDiscoveryModelRecords(existing, result, providerId);
+                    // Partial catalogs must never prune last-good, manual or selected entries.
+                    const ids = new Set(merged.map(model => model.id));
+                    merged = [...merged, ...existing.filter(model => !ids.has(model.id))];
+                    assertCatalogAdmission(existing, merged);
+                    setProviderModelRecords(active, providerId, merged);
+                    setProviderDiscoveryState(active, providerId, result);
+                }
+                active.catalog_refresh = { ...active.catalog_refresh, [providerId]: state };
+                saveSettingsDebounced();
+            },
+        });
+        if (!current()) return;
+        if (outcome.result?.warning && !automatic) toastr.info(outcome.result.warning.userMessage || 'The saved model list was kept.', 'Context Image Generation');
+        if (outcome.status === 'refreshed') {
+            const partial = ['makersuite', 'openrouter'].includes(providerId) || outcome.result.evidence?.partial === true || outcome.result.evidence?.completeness === 'partial';
+            $('#cig_catalog_status').text(partial ? 'Updated from the host catalog. This host may return only part of the provider catalog. New IDs are unverified.' : 'Models updated. New IDs are unverified; your selected model is unchanged.');
+        } else if (outcome.status === 'manual-only') $('#cig_catalog_status').text('This connection does not offer a model catalog. Add a model ID in Advanced.');
+        else if (outcome.status === 'failed') $('#cig_catalog_status').text('Could not update models. Your saved list and selected model were kept.');
+        if (outcome.status === 'refreshed') {
+            if (document.activeElement === document.getElementById('cig_model')) $('#cig_model').one('blur.cigCatalog', updateModelDropdown);
+            else updateModelDropdown();
             renderModelManager();
         }
-    }
+    } catch { if (!automatic) toastr.info('Could not update models. Your saved list was kept.', 'Context Image Generation'); }
+    finally { $('#cig_settings').attr('data-cig-catalog-pending', 'false'); if (!automatic) setBusyState($('#cig_model_refresh'), false); }
 }
-// Dev aid: reach the pure helpers from the DevTools console for verification.
-window.cigDebug = Object.assign(window.cigDebug || {}, {
-    isOpenAiImageModel,
-    mapAspectRatioToSize,
-    extractPromptText,
-    parseImagesResponse,
-    buildAppearanceReferenceCandidates,
-});
 
 function emptyCustomConnectionDraft() {
     const id = createCustomConnectionId();
@@ -856,6 +664,7 @@ function saveCustomConnectionFromEditor() {
     const draft = readCustomConnectionDraft();
     const validation = validateCustomConnection(draft);
     if (!validation.valid) throw new TypeError(validation.errors[0]?.message || 'Invalid custom connection.');
+    const oldCredential = getCustomConnectionKey(settings, getCustomConnection(settings, validation.connection.id));
     cancelModelDiscovery(validation.connection.id);
     settings.custom_connections = upsertCustomConnection(getCustomConnectionStore(settings), validation.connection);
     if (!settings.custom_connection_keys || typeof settings.custom_connection_keys !== 'object' || Array.isArray(settings.custom_connection_keys)) settings.custom_connection_keys = {};
@@ -873,6 +682,7 @@ function saveCustomConnectionFromEditor() {
         }
     }
     if (!validation.connection.credentialRef && draft.id) delete settings.custom_connection_keys[customCredentialRef(draft.id)];
+    if (oldCredential !== getCustomConnectionKey(settings, validation.connection)) bumpCatalogAuthRevision(settings, validation.connection.id);
     settings.custom_connection_editor_id = validation.connection.id;
     setupEditorProviderId = validation.connection.id;
     customConnectionDraftId = validation.connection.id;
@@ -881,6 +691,7 @@ function saveCustomConnectionFromEditor() {
     renderCustomConnectionEditor();
     refreshManagedModels();
     saveSettingsDebounced();
+    void fetchManagedProviderModels({ automatic: true });
     return validation.connection;
 }
 
@@ -895,6 +706,7 @@ async function testCustomConnectionFromEditor() {
     catch (error) { toastr.warning(error.message, 'Context Image Generation'); return; }
     const settings = extension_settings[extensionName];
     const capturedRevision = connectionRevision(connection);
+    const capturedAuthRevision = ownValue(settings.catalog_auth_revisions, connection.id);
     const testToken = ++modelDiscoveryUiSequence;
     const control = $('#cig_custom_connection_test');
     setBusyState(control, true, { busyTitle: 'Testing connection…' });
@@ -909,7 +721,7 @@ async function testCustomConnectionFromEditor() {
             fetchImpl: fetch,
         });
         const currentSettings = extension_settings[extensionName];
-        if (testToken !== modelDiscoveryUiSequence || !isCurrentCustomDiscoveryCompletion({
+        if (capturedAuthRevision !== ownValue(currentSettings.catalog_auth_revisions, connection.id) || testToken !== modelDiscoveryUiSequence || !isCurrentCustomDiscoveryCompletion({
             providerId: connection.id,
             capturedRevision,
             result,
@@ -918,7 +730,12 @@ async function testCustomConnectionFromEditor() {
         const mergedModels = mergeCustomDiscoveryModelRecords(
             getProviderModelEntries(currentSettings, connection.id), result, connection,
         );
-        setProviderModelRecords(currentSettings, connection.id, mergedModels);
+        if (result.warning) { toastr.info(result.warning.userMessage, 'Context Image Generation'); return; }
+        const existing = getProviderModelEntries(currentSettings, connection.id);
+        const ids = new Set(mergedModels.map(model => model.id));
+        const preserved = [...mergedModels, ...existing.filter(model => !ids.has(model.id))];
+        assertCatalogAdmission(existing, preserved);
+        setProviderModelRecords(currentSettings, connection.id, preserved);
         setProviderDiscoveryState(currentSettings, connection.id, result);
         if (!result.warning || result.warning.code === 'DISCOVERY_EMPTY') {
             toastr.success(getCustomCatalogRefreshMessage(result.models), 'Context Image Generation');
@@ -956,16 +773,26 @@ async function deleteSelectedCustomConnection() {
     toastr.success('Custom connection deleted.', 'Context Image Generation');
 }
 
+function renderRetiredProviderNotice() {
+    const settings = extension_settings[extensionName];
+    const retired = settings.provider && !getProviderDefinition(settings.provider) && !getCustomConnection(settings, settings.provider);
+    $('#cig_retired_provider').prop('hidden', !retired);
+    if (retired) {
+        $('#cig_retired_provider_text').text(`${settings.provider} is retired. Its saved data is preserved. Choose another connection to generate images.`);
+        $('#cig_convert_retired').prop('hidden', !convertLegacyProviderToCustom(settings.provider, 'connection:00000000-0000-4000-8000-000000000000').valid);
+    }
+}
+
 function renderProviderDropdown() {
     const settings = extension_settings[extensionName] || {};
     const $providerSelect = $('#cig_provider').empty();
     const customConnections = Object.values(getCustomConnectionStore(settings).connections);
     const inactiveSelection = customConnections.find(connection => connection.id === settings.provider && connection.enabled === false);
+    if (settings.provider && !getProviderDefinition(settings.provider) && !getCustomConnection(settings, settings.provider)) $providerSelect.append($('<option>').val(settings.provider).text(`${settings.provider} (retired — choose a connection)`).prop('disabled', true));
     if (inactiveSelection) $providerSelect.append($('<option>').val(inactiveSelection.id).text(`${inactiveSelection.label} (disabled)`).prop('disabled', true));
     for (const provider of projectProviderOptions({ customConnections })) {
         if (provider.available === false && provider.id !== settings.provider) continue;
         const definition = getProviderDefinition(provider.id);
-        if (definition?.credentialKey && !getProviderApiKey(settings, provider.id) && provider.id !== settings.provider) continue;
         $providerSelect.append($('<option>').val(provider.id).text(provider.label || provider.id).prop('disabled', provider.available === false));
     }
     $providerSelect.val(settings.provider || 'makersuite');
@@ -982,9 +809,12 @@ function useImageConnection(providerId) {
     clearSetupRuntimeIssue();
     renderProviderDropdown();
     refreshManagedModels();
-    renderChatAppearanceSources();
+    $('#cig_aspect_ratio').val(settings.aspect_ratio); $('#cig_image_size').val(settings.image_size);
+    $('#cig_thinking_level').val(settings.thinking_level); $('#cig_use_google_search').prop('checked', settings.use_google_search);
     $('#cig_connection_editor').prop('hidden', true);
+    renderRetiredProviderNotice();
     saveSettingsDebounced();
+    void fetchManagedProviderModels({ automatic: true });
 }
 
 function openConnectionEditor(providerId = '') {
@@ -1036,24 +866,41 @@ function getSetupModelContext(settings) {
     const raw = getCustomConnection(settings, providerId) ? localEntries : mergeProviderModels(providerId, localEntries);
     const all = raw.map(model => ({
         id: model.id,
-        label: `${model.label || model.id}${model.label && model.label !== model.id ? ` — ${model.id}` : ''}`,
+        label: `${model.label || model.id}${model.label && model.label !== model.id ? ` — ${model.id}` : ''}${model.source?.kind !== 'built-in' && model.capabilities?.imageGeneration?.state !== 'supported' && model.routeEvidence?.state !== 'verified' ? ' — unverified' : ''}`,
         knownImage: model.source?.kind === 'built-in' || (!model.source && Boolean(model.transport)) || model.capabilities?.imageGeneration?.state === 'supported' || model.routeEvidence?.state === 'verified',
     }));
     if (settings.model && !all.some(model => model.id === settings.model)) all.push({ id: settings.model, label: `${settings.model} — not in the latest list` });
-    const models = projectSetupModels(all, { selectedModelId: settings.model, query: $('#cig_model_search').val(), showAll: $('#cig_show_all_models').prop('checked') });
+    const models = projectSetupModels(all, { selectedModelId: settings.model, query: $('#cig_model_search').val(), showAll: settings.show_all_models !== false });
     return { providerId, models, selectedModelId: settings.model || '', ui };
 }
 
+function configureHostCatalogModel(settings, modelId) {
+    if (!['makersuite', 'openrouter'].includes(settings.provider) || getModelDefinition(settings.provider, modelId)) return;
+    const records = getProviderModelEntries(settings, settings.provider);
+    const record = records.find(item => item.id === modelId);
+    if (!record || record.transportId || record.transport) return;
+    const replacement = { ...record, source: { kind: 'manual' }, transportId: 'host-chat-image', routeEvidence: {
+        state: 'configured', source: 'user-configured-protocol', protocol: 'host-chat-image', requestShapeRevision: 'host-chat-image-v1', observedAt: new Date().toISOString(),
+    } };
+    setProviderModelRecords(settings, settings.provider, records.map(item => item === record ? replacement : item));
+}
+
 const modelSelectorController = createModelSelectorController($, {
+    onModelSelected: configureHostCatalogModel,
     getSettings: () => extension_settings[extensionName],
     getModelContext: getSetupModelContext,
     getSelectedRoute: getSelectedModelRoute,
     cancelDiscovery: cancelModelDiscovery,
     clearRuntimeIssue: clearSetupRuntimeIssue,
-    renderCapabilityUi: toggleImageSizeVisibility,
+    renderCapabilityUi: () => {
+        const settings = extension_settings[extensionName];
+        $('#cig_aspect_ratio').val(settings.aspect_ratio); $('#cig_thinking_level').val(settings.thinking_level);
+        $('#cig_use_google_search').prop('checked', settings.use_google_search);
+        toggleImageSizeVisibility();
+    },
     renderReadinessUi: renderSetupReadiness,
     renderModelManagerUi: renderModelManager,
-    renderAppearanceUi: renderChatAppearanceSources,
+    renderAppearanceUi: () => {},
     persistSettings: saveSettingsDebounced,
 });
 
@@ -1119,282 +966,9 @@ function selectInitialSettingsTab(settings) {
     activateSettingsTab(resolveInitialSettingsTab({ savedTab: settings.ui_last_settings_tab, readiness }), { persist: false });
 }
 
-async function createStoryMemorySurface(featureOverride = null) {
-    if (!extraStoryToolEnabled('storyMemory')) return;
-    const feature = featureOverride || await ensureStoryMemoryFeature();
-    const settings = extension_settings[extensionName];
-    const runtime = feature.createStoryMemoryRuntime({
-        extensionName,
-        settings,
-        getChat: () => getContext().chat || [],
-        getChatId: () => getContext().chatId,
-        isCurrent: ({ chatId, epoch }) => String(getContext().chatId) === String(chatId) && chatLifecycleEpoch.isCurrent(epoch),
-        saveSettings,
-        fetchImpl: fetch,
-        getHeaders: getRequestHeaders,
-    });
-    const dependencies = {
-        ...runtime,
-        getContinuePreviewContext: ({ artifact } = {}) => {
-            const currentSettings = extension_settings[extensionName] || {};
-            const capability = getSelectedReferenceCapability(currentSettings);
-            return {
-                previousImageEnabled: currentSettings.use_previous_image === true,
-                identityLabel: artifact?.sourceMoment?.sender || artifact?.sourceMoment?.name || 'Current chat',
-                readiness: capability?.maxCount > 0
-                    ? 'Ready: the current model accepts a prior image.'
-                    : 'Not ready: the current model cannot accept a prior image.',
-            };
-        },
-        enablePreviousImage: ({ chatId, epoch } = {}) => {
-            if (String(getContext().chatId) !== String(chatId) || !chatLifecycleEpoch.isCurrent(epoch)) throw new Error('Previous image setting was not changed because the chat changed.');
-            const currentSettings = extension_settings[extensionName] || {};
-            currentSettings.use_previous_image = true;
-            currentSettings.previous_image_opt_in_version = 1;
-            $('#cig_use_previous_image').prop('checked', true);
-            saveSettingsDebounced();
-            return { status: 'enabled', previousImageEnabled: true };
-        },
-        clearContinue: ({ chatId, epoch, stageToken } = {}) => {
-            if (String(getContext().chatId) !== String(chatId) || !chatLifecycleEpoch.isCurrent(epoch)) throw new Error('The staged scene was not cleared because the chat changed.');
-            if (!pendingStoryMemoryContinuation || !stageToken || pendingStoryMemoryContinuation.stageToken !== stageToken) return { status: 'stale', stale: true };
-            pendingStoryMemoryContinuation = null;
-            return { status: 'cleared' };
-        },
-        canContinueFromScene: () => {
-            const currentSettings = extension_settings[extensionName] || {};
-            const capability = getSelectedReferenceCapability(currentSettings);
-            return capability?.maxCount > 0
-                ? { allowed: true }
-                : { allowed: false, reason: 'The current model cannot accept a prior scene image. Choose a model with image-reference support before continuing.' };
-        },
-        continuePlanner: async (request) => {
-            const captured = { chatId: request.chatId, epoch: request.epoch };
-            if (!String(getContext().chatId) || String(getContext().chatId) !== String(captured.chatId) || !chatLifecycleEpoch.isCurrent(captured.epoch)) {
-                throw new Error('Continue from this scene was blocked because the chat changed.');
-            }
-            pendingStoryMemoryContinuation = {
-                plan: cloneSnapshot(request.plan),
-                selectedImage: cloneSnapshot(request.plan?.selectedImage),
-                artifactId: request.artifactId,
-                artifactVersion: request.artifactVersion,
-                requestId: request.requestId,
-                stageToken: request.stageToken,
-                chatId: captured.chatId,
-                epoch: captured.epoch,
-            };
-            return {
-                status: 'planned',
-                artifactId: request.artifactId,
-                artifactVersion: request.artifactVersion,
-                requestId: request.requestId,
-                chatId: captured.chatId,
-            };
-        },
-    };
-    storyMemoryController = feature.createStoryMemoryController(dependencies);
-    storyMemoryLoadPromise = null;
-    storyMemoryLoadCapture = null;
-    const host = document.getElementById('cig_story_memory_surface');
-    if (!host) return;
-    storyMemorySurfaceMount?.destroy?.();
-    storyMemorySurfaceMount = feature.mountStoryMemorySurface(host, storyMemoryController, { installStyles: true, autoLoad: false });
-    void loadStoryMemoryForCurrentChat();
-}
-
-function loadStoryMemoryForCurrentChat(captured = null) {
-    if (!storyMemoryController) return Promise.resolve({ status: 'unavailable', error: 'Story Memory is not mounted.' });
-    const target = captured || { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() };
-    const token = { chatId: target.chatId, epoch: target.epoch };
-    const promise = Promise.resolve(storyMemoryController.load({ chatId: token.chatId }));
-    storyMemoryLoadCapture = token;
-    storyMemoryLoadPromise = promise;
-    return promise;
-}
-
-function refreshStoryMemorySurface() {
-    if (!extraStoryToolEnabled('storyMemory') || !storyMemoryController) return;
-    pendingStoryMemoryContinuation = null;
-    void loadStoryMemoryForCurrentChat();
-}
-
-function cinematicRuntimeSettings() {
-    const settings = extension_settings[extensionName] || {};
-    const configured = settings.cinematic_automation || {};
-    return {
-        ...configured,
-        enabled: configured.enabled === true,
-        mode: configured.enabled === true ? configured.mode : 'off',
-        generationLimit: configured.budgetType === 'cost' ? null : configured.generationLimit,
-        costCeiling: configured.budgetType === 'cost' ? configured.costCeiling : null,
-    };
-}
-
-function renderCinematicSuggestion(suggestion = cinematicRuntime?.getState()?.suggestion) {
-    $('.cig_cinematic_suggestion').remove();
-    if (!suggestion?.suggestionId || suggestion.target?.messageId === null || suggestion.target?.messageId === undefined) return;
-    if (suggestion.target?.chatId !== undefined && suggestion.target?.epoch !== undefined
-        && !chatCaptureIsCurrent({ chatId: suggestion.target.chatId, epoch: suggestion.target.epoch })) return;
-    const messageElement = $(`.mes[mesid="${Number(suggestion.target.messageId)}"]`);
-    if (!messageElement.length) return;
-    if (!cinematicFeature) return;
-    const root = $(cinematicFeature.renderCinematicSuggestionCard(suggestion));
-    const anchor = messageElement.find('.mes_img_container, .mes_media_container, .mes_text').last();
-    if (anchor.length) anchor.after(root); else messageElement.append(root);
-}
-
-async function createCinematicSurface(featureOverride = null) {
-    if (!extraStoryToolEnabled('cinematic')) return;
-    const feature = featureOverride || await ensureCinematicFeature();
-    const settings = extension_settings[extensionName];
-    const runtimeSettings = cinematicRuntimeSettings();
-    cinematicRuntime = feature.createCinematicRuntime({
-        settings: runtimeSettings,
-        getChatId: () => getContext().chatId,
-        getEpoch: () => chatLifecycleEpoch.capture(),
-        readState: () => ({
-            cinematicAutomation: chat_metadata?.[CHAT_CANON_KEY]?.[CINEMATIC_AUTOMATION_KEY],
-            storyState: chat_metadata?.[SCENE_STATE_METADATA_KEY],
-        }),
-        writeState: (value, { chatId } = {}) => {
-            if (chatId && String(chatId) !== String(getContext().chatId)) return;
-            if (!chat_metadata[CHAT_CANON_KEY] || typeof chat_metadata[CHAT_CANON_KEY] !== 'object') chat_metadata[CHAT_CANON_KEY] = {};
-            chat_metadata[CHAT_CANON_KEY][CINEMATIC_AUTOMATION_KEY] = feature.compactCinematicRuntimeState(value.cinematicAutomation);
-            chat_metadata[SCENE_STATE_METADATA_KEY] = value.storyState;
-        },
-        saveChat: () => saveChatConditional(),
-        readDurableState: ({ chatId } = {}) => settings.cinematic_automation_sessions?.chats?.[String(chatId)] || null,
-        writeDurableState: (value, { chatId } = {}) => {
-            if (!chatId) return;
-            const store = settings.cinematic_automation_sessions;
-            if (!store || typeof store !== 'object' || Array.isArray(store)) return;
-            store.chats = store.chats && typeof store.chats === 'object' && !Array.isArray(store.chats) ? store.chats : {};
-            store.chats[String(chatId)] = value;
-            const keys = Object.keys(store.chats);
-            for (const staleKey of keys.slice(0, Math.max(0, keys.length - 24))) delete store.chats[staleKey];
-        },
-        saveDurableState: async () => { await saveSettings(); },
-        fingerprint: getMessageFingerprint,
-        routeKey: () => {
-            const currentSettings = extension_settings[extensionName] || {};
-            return { provider: currentSettings.provider || '', model: currentSettings.model || '', connection: currentSettings.custom_connection_editor_id || '' };
-        },
-        interpret: ({ message, messageId, priorStoryState }) => {
-            const context = getContext();
-            const recentContext = (context.chat || []).slice(Math.max(0, Number(messageId) - 11), Number(messageId));
-            return buildSceneGenerationSnapshot({
-                clickedMessage: message,
-                recentContext,
-                identities: getAppearanceIdentityChoices(),
-                priorStoryState,
-                settings,
-            });
-        },
-    });
-    cinematicRuntime.load({ chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() });
-    cinematicUiController = feature.createCinematicUiController({
-        getSuggestion: () => cinematicRuntime?.getState()?.suggestion,
-        stage: (id) => {
-            const captured = { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() };
-            return cinematicRuntime.stage(id).then((result) => {
-                if (result?.status === 'staged' && chatCaptureIsCurrent(captured)) {
-                    const suggestion = result.suggestion || {};
-                    const shot = suggestion.adjustments?.prompt || suggestion.proposedShot || '';
-                    chat_metadata[CHAT_CANON_KEY] = setChatWandPreferences(chat_metadata?.[CHAT_CANON_KEY], {
-                        stagedSuggestion: { suggestionId: id, shot, kind: suggestion.kind || '' },
-                    });
-                    void saveChatConditional();
-                    renderCinematicSuggestion(null);
-                } else if (chatCaptureIsCurrent(captured)) renderCinematicSuggestion();
-                return result;
-            });
-        },
-        adjust: (id, adjustments) => {
-            const captured = { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() };
-            return cinematicRuntime.adjust(id, adjustments).then((result) => { if (chatCaptureIsCurrent(captured)) renderCinematicSuggestion(); return result; });
-        },
-        dismiss: (id) => {
-            const captured = { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() };
-            return cinematicRuntime.dismiss(id).then((result) => {
-                if (chatCaptureIsCurrent(captured)) {
-                    if (result?.status === 'dismissed') renderCinematicSuggestion(null);
-                    else renderCinematicSuggestion();
-                }
-                return result;
-            });
-        },
-    });
-    feature.installCinematicStyles(document);
-    renderCinematicSuggestion();
-}
-
-async function observeCinematicMessage(messageId) {
-    if (!extraStoryToolEnabled('cinematic')) return;
-    const context = getContext();
-    const message = context.chat?.[Number(messageId)];
-    if (!message || !message.mes || message.is_system || !cinematicRuntime) return;
-    const result = await cinematicRuntime.observe({
-        chatId: context.chatId,
-        epoch: chatLifecycleEpoch.capture(),
-        messageId: Number(messageId),
-        message,
-    });
-    if (result.status !== 'stale') renderCinematicSuggestion();
-}
-
-function hasPendingRecoveryWork() {
-    const settings = extension_settings[extensionName] || {};
-    const hasEntries = (value) => Boolean(value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length);
-    return hasEntries(settings.rp_library?.operations)
-        || hasEntries(settings.visible_canon_pending)
-        || hasEntries(chat_metadata?.[CHAT_CANON_KEY]?.visibleCanonPending)
-        || hasEntries(settings.scene_state_pending?.pending);
-}
-
-function schedulePendingRecovery() {
-    if (!hasPendingRecoveryWork()) return false;
-    if (pendingRecoveryScheduled) return false;
-    pendingRecoveryScheduled = true;
-    const run = async () => {
-        pendingRecoveryScheduled = false;
-        try {
-            await enqueueLibraryMutation(() => resumePendingAppearanceOperations());
-            await resumePendingVisibleCanonLinks();
-            await resumePendingSceneState();
-        } catch (error) {
-            debugLog.warn('recovery-deferred');
-        }
-    };
-    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-        window.requestIdleCallback(() => { void run(); }, { timeout: 2000 });
-    } else {
-        setTimeout(() => { void run(); }, 750);
-    }
-    return true;
-}
-
-function imagesCastSettingsAreVisible() {
-    return $('#cig_settings .inline-drawer-content').is(':visible')
-        && !$('#cig_settings_panel_images_cast').prop('hidden');
-}
-
-function renderImagesCastSettings({ force = false } = {}) {
-    if (!force && (!imagesCastSettingsStale || !imagesCastSettingsAreVisible())) return false;
-    galleryRenderState.refresh({ force });
-    renderAppearanceList();
-    renderChatAppearanceSources();
-    imagesCastSettingsStale = false;
-    return true;
-}
-
-function markImagesCastSettingsStale() {
-    imagesCastSettingsStale = true;
-    galleryRenderState.markDirty();
-    renderImagesCastSettings();
-}
-
 async function loadSettings() {
     const persistedSettings = extension_settings[extensionName];
+    const hadGlobalAvatarPreference = Object.hasOwn(persistedSettings || {}, 'use_avatars');
     const hadExplicitPreviousImageOptIn = Number(persistedSettings?.previous_image_opt_in_version) >= 1;
     const loadedSettings = loadExtensionSettings(defaultSettings, persistedSettings);
     extension_settings[extensionName] = loadedSettings.settings;
@@ -1410,42 +984,16 @@ async function loadSettings() {
         settingsMigrated = true;
     }
     const cigSettings = extension_settings[extensionName];
+    if (!hadGlobalAvatarPreference && (persistedSettings?.use_char_avatar !== undefined || persistedSettings?.use_user_avatar !== undefined)) {
+        cigSettings.use_avatars = Boolean(persistedSettings.use_char_avatar || persistedSettings.use_user_avatar);
+        settingsMigrated = true;
+    }
     if (removeRetiredGenerationDeadline(cigSettings)) settingsMigrated = true;
     if (!hadExplicitPreviousImageOptIn) {
         // Privacy-first migration: old versions could leave this enabled as
         // test/profile state. Require one deliberate opt-in on the new UI.
         cigSettings.use_previous_image = false;
         cigSettings.previous_image_opt_in_version = 1;
-        settingsMigrated = true;
-    }
-    const extraStoryToolsChange = replaceWhenChanged(cigSettings.extra_story_tools, normalizeExtraStoryTools, extraStoryToolsEquivalent);
-    if (extraStoryToolsChange.changed) {
-        cigSettings.extra_story_tools = extraStoryToolsChange.value;
-        settingsMigrated = true;
-    }
-    if (!cigSettings.cinematic_automation || typeof cigSettings.cinematic_automation !== 'object' || Array.isArray(cigSettings.cinematic_automation)) {
-        cigSettings.cinematic_automation = { ...defaultSettings.cinematic_automation };
-        settingsMigrated = true;
-    } else {
-        const cinematic = cigSettings.cinematic_automation;
-        if (!['conservative', 'balanced', 'frequent', 'off'].includes(cinematic.mode)) { cinematic.mode = 'balanced'; settingsMigrated = true; }
-        if (!['generations', 'cost'].includes(cinematic.budgetType)) { cinematic.budgetType = 'generations'; settingsMigrated = true; }
-        cinematic.enabled = cinematic.enabled === true;
-        const limit = Number.parseInt(cinematic.generationLimit, 10);
-        if (!Number.isInteger(limit) || limit < 1) { cinematic.generationLimit = 5; settingsMigrated = true; } else cinematic.generationLimit = Math.min(limit, 100);
-        const ceiling = Number(cinematic.costCeiling);
-        if (cinematic.costCeiling !== null && (!Number.isFinite(ceiling) || ceiling < 0)) { cinematic.costCeiling = null; settingsMigrated = true; }
-    }
-    if (!cigSettings.cinematic_automation_sessions || typeof cigSettings.cinematic_automation_sessions !== 'object' || Array.isArray(cigSettings.cinematic_automation_sessions)) {
-        cigSettings.cinematic_automation_sessions = { ...defaultSettings.cinematic_automation_sessions, chats: {} };
-        settingsMigrated = true;
-    } else if (!cigSettings.cinematic_automation_sessions.chats || typeof cigSettings.cinematic_automation_sessions.chats !== 'object' || Array.isArray(cigSettings.cinematic_automation_sessions.chats)) {
-        cigSettings.cinematic_automation_sessions.chats = {};
-        settingsMigrated = true;
-    }
-    const appearanceLibraryChange = replaceWhenChanged(cigSettings.rp_library, migrateAppearanceLibrary, appearanceLibraryEquivalent);
-    if (appearanceLibraryChange.changed) {
-        cigSettings.rp_library = appearanceLibraryChange.value;
         settingsMigrated = true;
     }
     if (!cigSettings.provider_keys || typeof cigSettings.provider_keys !== 'object' || Array.isArray(cigSettings.provider_keys)) {
@@ -1464,20 +1012,15 @@ async function loadSettings() {
         cigSettings.provider_keys.linkapi = cigSettings.linkapi_key;
         settingsMigrated = true;
     }
-    if (cigSettings.use_char_avatar !== undefined || cigSettings.use_user_avatar !== undefined) {
-        cigSettings.use_avatars = Boolean(cigSettings.use_char_avatar || cigSettings.use_user_avatar);
-        delete cigSettings.use_char_avatar;
-        delete cigSettings.use_user_avatar;
-        settingsMigrated = true;
-    }
 
     if (settingsMigrated) {
         void persistExtensionSettings(cigSettings, saveSettingsDebounced);
     }
 
-    schedulePendingRecovery();
+    void resumePendingSceneState();
 
 
+    renderProviderDropdown();
     $('#cig_provider').val(extension_settings[extensionName].provider);
     updateModelDropdown();
     $('#cig_model').val(extension_settings[extensionName].model);
@@ -1486,6 +1029,7 @@ async function loadSettings() {
     $('#cig_image_size').val(extension_settings[extensionName].image_size);
     $('#cig_thinking_level').val(extension_settings[extensionName].thinking_level);
     $('#cig_use_google_search').prop('checked', extension_settings[extensionName].use_google_search);
+    $('#cig_show_all_models').prop('checked', cigSettings.show_all_models !== false);
     $('#cig_use_avatars').prop('checked', extension_settings[extensionName].use_avatars);
     $('#cig_debug_logging').prop('checked', extension_settings[extensionName].debug_logging === true);
     $('#cig_include_descriptions').prop('checked', extension_settings[extensionName].include_descriptions);
@@ -1496,12 +1040,12 @@ async function loadSettings() {
     renderModelManager();
     renderSetupReadiness(cigSettings);
     renderSetupRuntimeIssue();
-    renderExtraStoryTools();
-    markImagesCastSettingsStale();
-    if (extraStoryToolEnabled('storyMemory')) await storyMemoryLifecycle.enable();
-    if (extraStoryToolEnabled('cinematic')) await cinematicLifecycle.enable();
+    galleryRenderState.markDirty();
+    galleryRenderState.refresh();
     renderCustomConnectionEditor();
     selectInitialSettingsTab(cigSettings);
+    renderRetiredProviderNotice();
+    void fetchManagedProviderModels({ automatic: true });
 }
 
 function toggleProviderSpecificSettings() {
@@ -1522,7 +1066,7 @@ function renderModelManager() {
     const select = $('#cig_model_method').empty();
     select.append($('<option>').val('').text('Choose a generation method'));
     const methods = custom ? Object.keys(custom.generationMethods || { [custom.protocol]: {} })
-        : Object.keys(getProviderDefinition(providerId)?.transports || {});
+        : getProviderDefinition(providerId)?.transportIds || Object.keys(getProviderDefinition(providerId)?.transports || {});
     for (const method of methods) {
         const id = resolveAdapterId(method) || method;
         if (!['openai-images', 'sillytavern-gemini-proxy', 'gemini-compatible'].includes(id)) continue;
@@ -1590,6 +1134,7 @@ function saveManagedModel() {
         setProviderModelRecords(settings, providerId, [...current, entry]);
     }
     rememberImageModel(settings, id);
+    configureHostCatalogModel(settings, id);
     clearSetupRuntimeIssue();
     refreshManagedModels();
     saveSettingsDebounced();
@@ -1600,13 +1145,13 @@ function saveSelectedModelMethod(method) {
     const providerId = settings.provider;
     if (!settings.model || !method || getModelDefinition(providerId, settings.model)) return;
     const custom = getCustomConnection(settings, providerId);
-    const methods = custom ? Object.keys(custom.generationMethods || { [custom.protocol]: {} }) : Object.keys(getProviderDefinition(providerId)?.transports || {});
+    const methods = custom ? Object.keys(custom.generationMethods || { [custom.protocol]: {} }) : getProviderDefinition(providerId)?.transportIds || Object.keys(getProviderDefinition(providerId)?.transports || {});
     if (!methods.includes(method)) return;
     const transportId = custom ? (method === 'gemini-compatible' ? 'sillytavern-gemini-proxy' : 'openai-images') : method;
-    const protocol = (resolveAdapterId(transportId) || transportId) === 'openai-images' ? 'openai-images' : 'gemini-compatible';
+    const protocol = transportId === 'host-chat-image' ? 'host-chat-image' : (resolveAdapterId(transportId) || transportId) === 'openai-images' ? 'openai-images' : 'gemini-compatible';
     const entries = getProviderModelEntries(settings, providerId);
     const previous = entries.find(model => model.id === settings.model) || { id: settings.model, providerId };
-    const replacement = { ...previous, source: { kind: 'manual' }, transportId, capabilities: {}, routeEvidence: { state: 'configured', source: 'user-configured-protocol', observedAt: new Date().toISOString(), protocol, requestShapeRevision: protocol === 'openai-images' ? 'openai-images-v1' : 'st-gemini-proxy-v1' } };
+    const replacement = { ...previous, source: { kind: 'manual' }, transportId, capabilities: {}, routeEvidence: { state: 'configured', source: 'user-configured-protocol', observedAt: new Date().toISOString(), protocol, requestShapeRevision: protocol === 'host-chat-image' ? 'host-chat-image-v1' : protocol === 'openai-images' ? 'openai-images-v1' : 'st-gemini-proxy-v1' } };
     setProviderModelRecords(settings, providerId, [...entries.filter(model => model.id !== settings.model), replacement]);
     clearSetupRuntimeIssue();
     refreshManagedModels();
@@ -1682,7 +1227,7 @@ function getRecentMessages(depth, fromMessageId = null) {
     for (let i = startIndex; i >= 0 && messages.length < depth; i--) {
         const message = chat[i];
         if (message.mes && !message.is_system) {
-            const charName = context.name2 || 'Character';
+            const charName = (!message.is_user && message.name) || context.name2 || 'Character';
             const userName = name1 || 'User';
             messages.push({
                 text: message.mes,
@@ -1719,33 +1264,14 @@ function createGenerationSettingsSnapshot(settings) {
 }
 
 function captureHostReferenceState(hostContext) {
-    const identities = getAppearanceIdentityChoices({ includeSavedAppearance: false, hostContext });
-    return {
-        identities,
-        truths: continuityTruths(identities, { hostContext, allowAppearanceState: false }),
-        activeCharacterAvatar: hostContext.activeCharacterAvatar,
-        personaAvatar: hostContext.personaAvatar,
-        groupCharacterAvatars: hostContext.groupCharacterAvatars,
-        assetSources: hostContext.assetSources,
-    };
+    const entries = [...(hostContext.activeCharacter ? [hostContext.activeCharacter] : []), ...hostContext.groupMembers];
+    const identities = entries.filter((entry, index) => entry?.avatar && entries.findIndex(other => other?.avatar === entry.avatar) === index)
+        .map(entry => ({ id: `character:${entry.avatar}`, label: entry.name || 'Character', kind: 'character' }));
+    if (hostContext.personaAvatar) identities.push({ id: `user:${hostContext.personaAvatar}`, label: hostContext.persona.name || 'User', kind: 'user' });
+    return { ...hostContext, identities };
 }
 
-function captureSavedAppearanceContributorState(settings, hostContext, gallerySnapshot) {
-    const library = cloneSnapshot(settings?.rp_library);
-    const chatState = cloneSnapshot(chat_metadata?.[CHAT_CANON_KEY]);
-    const identities = getAppearanceIdentityChoices({
-        includeSavedAppearance: true,
-        hostContext,
-        libraryValue: library,
-        chatStateValue: chatState,
-    });
-    return {
-        identities,
-        truths: continuityTruths(identities, { hostContext, chatState, allowAppearanceState: true }),
-        sourcePreferences: cloneSnapshot(appearanceSourcePreferences(chatState)),
-        savedInput: { library, gallery: cloneSnapshot(gallerySnapshot), chatState, identities: cloneSnapshot(identities) },
-    };
-}
+
 
 async function confirmCustomConnectionRoute(settings, invocation) {
     const connection = getCustomConnection(settings, settings.provider);
@@ -1811,71 +1337,23 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
         }
         descriptionText = descriptionText.trim();
     }
-    // Optional image sources are collected after this capture through the
-    // contributor pipeline. Saved appearance library and binding data are
-    // excluded from the core/settings/plan snapshot and remain isolated in
-    // opaque contributor-owned input.
+    // Capture host identities only. Historical feature settings remain opaque.
     const capability = resolveRouteReferenceCapability({ model: routeModel, transportId: legacyTransport, protocol: customRoute?.protocol });
     const activeCredential = getProviderApiKey(settings, providerId);
     const settingsSnapshot = createGenerationSettingsSnapshot(settings);
-    const chatPreferences = getChatWandPreferences(chat_metadata?.[CHAT_CANON_KEY]) || {};
-    const effectiveCastOverrides = invocation === 'wand' ? chatCastPreferences() : [];
     const currentChatId = String(getContext().chatId || '');
-    const gallerySnapshot = Array.isArray(settingsSnapshot.gallery)
-        ? settingsSnapshot.gallery.filter((item) => currentChatId && String(item?.chatId || '') === currentChatId)
-        : [];
     const previousImageEnabled = settingsSnapshot.use_previous_image === true;
-    const optionalTools = normalizeExtraStoryTools(settingsSnapshot.extra_story_tools);
-    const savedAppearanceEnabled = Boolean(capability) && optionalTools.enabled && optionalTools.appearanceMemory;
-    const continuationIsCurrent = invocation === 'wand' && previousImageEnabled && continuation?.chatId && String(continuation.chatId) === String(getContext().chatId)
-        && chatLifecycleEpoch.isCurrent(continuation.epoch) && continuation.selectedImage?.url;
-    const previousImageGallery = previousImageEnabled
-        ? (continuationIsCurrent
-            ? [{ id: `story-memory:${continuation.artifactId}`, url: continuation.selectedImage.url, mimeType: continuation.selectedImage.mimeType || 'image/png', chatId: continuation.chatId }]
-            : gallerySnapshot)
-        : [];
+    const previousImageGallery = previousImageEnabled && Array.isArray(settingsSnapshot.gallery)
+        ? settingsSnapshot.gallery.filter(item => currentChatId && String(item?.chatId || '') === currentChatId) : [];
     const hostAppearanceContext = captureHostAppearanceContext();
     const hostReferenceState = captureHostReferenceState(hostAppearanceContext);
-    const appearanceReferenceState = savedAppearanceEnabled
-        ? captureSavedAppearanceContributorState(settings, hostAppearanceContext, gallerySnapshot)
-        : null;
-    const appearanceIdentities = appearanceReferenceState?.identities || hostReferenceState.identities;
-    const sceneSnapshot = buildSceneGenerationSnapshot({
-        selectedPassage: scenePrompt.focusText,
-        clickedMessage: { name: sender || '', mes: scenePrompt.sourceMessage },
-        recentContext: recentMessages,
-        identities: appearanceIdentities,
-        priorStoryState: chat_metadata[SCENE_STATE_METADATA_KEY],
-        settings: settingsSnapshot,
-        castOverrides: effectiveCastOverrides,
-    });
-    const referenceContributorSnapshot = captureReferenceContributorSnapshot({
-        referencesEnabled: Boolean(capability),
-        avatarEnabled: settingsSnapshot.use_avatars === true,
-        previousImageEnabled,
-        savedAppearanceEnabled,
-        host: hostReferenceState,
-        previous: {
-            item: previousImageGallery[0] || null,
-            label: continuationIsCurrent ? 'selected story scene' : 'previous image',
-        },
-        appearance: appearanceReferenceState,
-        sceneCast: sceneSnapshot.avatarSceneCast || [],
-        castOverrides: sceneSnapshot.castOverrides || [],
-    });
-    const sceneMetadata = createSceneArtifactMetadata(sceneSnapshot);
-    const scenePlan = { ...sceneMetadata, state: cloneSnapshot(sceneSnapshot.state), ...(sceneSnapshot.castOverrides?.length ? { castOverrides: cloneSnapshot(sceneSnapshot.castOverrides) } : {}) };
-    // Preserve the story as the provider-facing source; derived scene facts
-    // support reference selection without replacing the user's prose.
-    if (invocation === 'wand' && chatPreferences.stagedSuggestion?.shot) {
-        messageContent = `${messageContent}\n\n[Cinematic shot selected for this generation]: ${chatPreferences.stagedSuggestion.shot}`;
-        chat_metadata[CHAT_CANON_KEY] = setChatWandPreferences(chat_metadata?.[CHAT_CANON_KEY], { stagedSuggestion: null });
-        void saveChatConditional();
-    }
-    if (continuationIsCurrent && continuation.plan?.facts?.length) {
-        const facts = continuation.plan.facts.map((fact) => fact?.text || fact?.value || fact?.label).filter(Boolean);
-        if (facts.length) messageContent = `${messageContent}\n\n[Still-valid story facts]\n${facts.join('; ')}`;
-    }
+    const speakerId = getStableSpeakerIdentityId(sender, hostReferenceState.identities, hostAppearanceContext);
+    const activeId = hostAppearanceContext.activeCharacterAvatar ? `character:${hostAppearanceContext.activeCharacterAvatar}` : '';
+    const personaId = hostAppearanceContext.personaAvatar ? `user:${hostAppearanceContext.personaAvatar}` : '';
+    const order = [speakerId, activeId, personaId, ...hostReferenceState.identities.map(identity => identity.id)].filter(Boolean);
+    hostReferenceState.identities = [...new Set(order)].map(id => hostReferenceState.identities.find(identity => identity.id === id)).filter(Boolean);
+    const appearanceIdentities = hostReferenceState.identities;
+    const scenePlan = { schema: 1, sourcePassage: scenePrompt.sourceMessage, prompt: messageContent };
     const connectionId = routeModel.connectionId || `${providerId}:default`;
     const endpointClass = customRoute?.endpointClass || routeModel.endpointClass || legacyTransport;
     const planInput = {
@@ -1893,8 +1371,7 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
         referenceContext: { speakerIdentityId: getStableSpeakerIdentityId(sender, appearanceIdentities, hostAppearanceContext) },
         options: {
             aspectRatio: settingsSnapshot.aspect_ratio, imageSize: settingsSnapshot.image_size, systemInstruction: settingsSnapshot.system_instruction,
-            thinkingLevel: settingsSnapshot.thinking_level, useGoogleSearch: settingsSnapshot.use_google_search,
-            ...(sceneSnapshot.castOverrides?.length ? { castOverrides: cloneSnapshot(sceneSnapshot.castOverrides) } : {}),
+            thinkingLevel: routeModel.supportsThinking ? settingsSnapshot.thinking_level : undefined, useGoogleSearch: routeModel.supportsGoogleSearch ? settingsSnapshot.use_google_search : false,
         },
         policy: { source: 'manual', preflightAccepted, routeConfirmationAccepted: routeConfirmation.accepted === true },
     };
@@ -1903,12 +1380,11 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
         planInput, providerRoute: cloneSnapshot(providerRoute), routeModel: cloneSnapshot(routeModel), settingsSnapshot,
         previousImageGallery,
         referencesEnabled: Boolean(capability), avatarEnabled: settingsSnapshot.use_avatars === true,
-        previousImageEnabled, savedAppearanceEnabled,
+        previousImageEnabled,
         appearanceIdentities,
-        referenceContributorSnapshot,
+        hostReferenceState,
         customConnection: customConnection ? cloneSnapshot(customConnection) : null,
         confirmedRevision: routeConfirmation.confirmedRevision || '',
-        storyMemoryContinuation: continuationIsCurrent ? cloneSnapshot(continuation) : null,
     });
 }
 
@@ -1922,7 +1398,7 @@ function getStableSpeakerIdentityId(sender, capturedIdentities = null, hostConte
     if (String(sender || '').startsWith('{{user}}')) return context.personaAvatar ? `user:${context.personaAvatar}` : 'user:display';
     const senderName = String(sender || '').match(/\(([^()]*)\)\s*$/u)?.[1]?.trim();
     if (senderName) {
-        const identities = capturedIdentities || getAppearanceIdentityChoices();
+        const identities = capturedIdentities || captureHostReferenceState(context).identities;
         const matches = identities.filter((identity) => identity.label.trim().toLocaleLowerCase('und') === senderName.toLocaleLowerCase('und'));
         if (matches.length === 1) return matches[0].id;
     }
@@ -1955,150 +1431,58 @@ async function captureSceneGenerationRequest(request) {
         request.target ?? null,
         request.source,
         routeConfirmation,
-        pendingStoryMemoryContinuation,
     );
-    const storyMemoryFeatureForGeneration = extraStoryToolEnabled('storyMemory') ? await ensureStoryMemoryFeature() : null;
-    return Object.freeze({ ...snapshot, request, recoveryChat, storyMemoryFeatureForGeneration });
+    return Object.freeze({ ...snapshot, request, recoveryChat });
 }
 
-const referenceContributorPipeline = createReferenceContributorPipeline(createCapturedReferenceContributors({
-    resolveAvatarReferences: (input) => selectSceneRelevantAvatarReferences({
-        references: resolveHostAvatarIdentityReferences({
-            identities: input.identities || [],
-            activeCharacterAvatar: input.activeCharacterAvatar,
-            personaAvatar: input.personaAvatar,
-            groupCharacterAvatars: input.groupCharacterAvatars || [],
-            sourcePreferences: input.sourcePreferences || {},
-        }),
-        sceneCast: input.sceneCast || [],
-        castOverrides: input.castOverrides || [],
-    }),
-    materializeAvatarAssets: (input, references, context = {}) => materializeHostAvatarReferenceAssets({
-        references,
-        signal: context.signal,
-        getCharacterAvatar: (identityId, signal) => materializeCapturedAvatarSource(input.assetSources?.[identityId], signal),
-        getUserAvatar: (identityId, signal) => materializeCapturedAvatarSource(input.assetSources?.[identityId], signal),
-    }),
-    materializePreviousImage: (item, context = {}) => galleryItemToDataUrl(item, context.signal),
-    resolveSavedAppearance: (input) => captureCanonForGeneration(input).canonSnapshot,
-}));
-
 async function collectSceneGenerationReferences(snapshot, _request, context = {}) {
-        const { prompt, sender = null, messageId = null, focusText = null, target = null, source: invocation } = snapshot.request;
-        const contributed = await referenceContributorPipeline.collect(snapshot.referenceContributorSnapshot, snapshot.request, context);
-        notifyBrokenCanon(contributed.omissions.filter(isCanonReferenceOmission), (message) => toastr.info(message, 'Context Image Generation'));
-        for (const notice of contributed.notices) toastr.info(notice.message || 'An optional reference was unavailable.', 'Context Image Generation');
-        const appearanceTruths = [...new Map(contributed.truths.map((truth) => [truth.identityId, truth])).values()];
-        const remembered = contributed.references.filter((reference) => reference.role === 'identity-look');
-        const avatarReferences = contributed.references.filter((reference) => reference.role === 'host-avatar');
-        const priorScene = contributed.references.filter((reference) => reference.role === 'legacy-previous' || reference.role === 'prior-scene');
-        const continuityCandidates = buildContinuityReferenceCandidates({
-            identities: snapshot.appearanceIdentities,
-            truths: appearanceTruths,
-            remembered,
-            avatarReferences,
-            priorScene,
-            includeDescriptions: snapshot.settingsSnapshot.include_descriptions === true,
-        }).map((candidate) => ({
-            ...candidate,
-            ...(contributed.assets?.[candidate.assetId]?.url ? { thumbnail: contributed.assets[candidate.assetId].url } : {}),
-        }));
-        const continuityReferencePlan = projectContinuityShelf({
-            identities: snapshot.appearanceIdentities,
-            truths: appearanceTruths,
-            candidates: continuityCandidates,
-            modelLimit: snapshot.planInput.provider.capabilities?.referenceImages?.maxCount,
-            includeDescriptions: snapshot.settingsSnapshot.include_descriptions === true,
-            includeAvatars: snapshot.avatarEnabled,
-        });
-        const appearanceDescription = appearanceTruths
-            .filter((entry) => entry.description?.text)
-            .map((entry) => `[${entry.identity?.label || entry.identityId} Appearance]: ${entry.description.text}`)
-            .join('\n\n');
-        const capturedBaseReferences = contributed.references;
-        const dispatchPolicy = enforcePreviousImagePolicy({
-            references: capturedBaseReferences,
-            assets: contributed.assets,
-            enabled: snapshot.settingsSnapshot.use_previous_image === true,
-        });
-        const assets = dispatchPolicy.assets;
-        const policyReferences = dispatchPolicy.references;
-        const policyCanonSnapshot = {
-            ...(snapshot.planInput.canonSnapshot || {}),
-            assets: dispatchPolicy.assets,
-            references: dispatchPolicy.references.filter((reference) => reference.role === 'identity-look'),
-            omissions: contributed.omissions,
-        };
-        const policyPlanInput = {
-            ...snapshot.planInput,
-            canonSnapshot: policyCanonSnapshot,
-            references: dispatchPolicy.references,
-            referencePlan: continuityReferencePlan,
-            prompt: {
-                ...snapshot.planInput.prompt,
-                descriptionText: snapshot.settingsSnapshot.include_descriptions === true
-                    ? [snapshot.planInput.prompt.descriptionText, appearanceDescription].filter(Boolean).join('\n\n')
-                    : snapshot.planInput.prompt.descriptionText,
-            },
-        };
-        const availableReferences = policyReferences.filter((reference) => !reference.assetId || assets[reference.assetId]);
-        const missingReferenceOmissions = policyReferences.filter((reference) => reference.assetId && !assets[reference.assetId]).map((reference) => ({ id: reference.id, reason: 'asset-unavailable' }));
-        const availableReferenceIds = availableReferences.map((reference) => reference.id);
-        const plan = createGenerationPlan({ ...policyPlanInput, references: availableReferences, availableReferenceIds, referenceOmissions: [...contributed.omissions, ...missingReferenceOmissions] });
-        const selectedProjection = projectSelectedReferenceAssets({ references: plan.references, assets });
-        const dispatchCanonSnapshot = { ...policyCanonSnapshot, references: selectedProjection.references, assets: selectedProjection.assets };
-        const dispatchPlanInput = {
-            ...policyPlanInput,
-            canonSnapshot: dispatchCanonSnapshot,
-            // Rebuild from the exact selected set so the immutable provider plan,
-            // message parts, and asset map cannot drift back to omitted identities.
-            references: selectedProjection.references,
-            referencePlan: policyPlanInput.referencePlan && typeof policyPlanInput.referencePlan === 'object'
-                ? { ...policyPlanInput.referencePlan, selected: selectedProjection.references, omitted: cloneSnapshot(plan.referencePlan?.omitted || policyPlanInput.referencePlan.omitted || []) }
-                : { selected: selectedProjection.references, omitted: [] },
-        };
-        const messages = await buildMessages(prompt, sender, messageId, focusText, invocation, plan, selectedProjection.assets);
-        const dispatchedPlan = createGenerationPlan({
-            ...dispatchPlanInput,
-            availableReferenceIds: selectedProjection.references.map((reference) => reference.id),
-            // Keep the exact first-plan omissions (provider cap, unavailable
-            // asset, and policy decisions) attached to the final provider
-            // plan; provisional candidates/assets are still projected out.
-            referenceOmissions: cloneSnapshot(plan.referenceOmissions || []),
-            messages,
-        });
-        const storyMemoryFeatureForGeneration = snapshot.storyMemoryFeatureForGeneration;
-        const continuitySurface = cloneSnapshot({
-            schema: 1,
-            invocation,
-            target,
-            settings: {
-                useAvatars: snapshot.settingsSnapshot.use_avatars === true,
-                useDescriptions: snapshot.settingsSnapshot.include_descriptions === true,
-            },
-            identities: dispatchedPlan.identities,
-            referencePlan: dispatchedPlan.referencePlan,
-            referenceReceipt: compactReferenceReceipt(dispatchedPlan),
-            scene: createSceneArtifactMetadata(dispatchedPlan.scene),
-        });
-        // Retain only the redacted Advanced projection; prompt/context/assets
-        // must not survive the dispatch lifecycle in extension state.
-        lastGenerationPlanInspection = inspectGenerationPlan(dispatchedPlan);
-        const connection = snapshot.customConnection ? {
-            ...snapshot.customConnection,
-            providerId: dispatchedPlan.resolved.providerId,
-            confirmedRevision: snapshot.confirmedRevision,
-        } : {
-            id: dispatchedPlan.resolved.connectionId,
-            providerId: dispatchedPlan.resolved.providerId,
-            kind: snapshot.providerRoute?.credentialKey ? 'browser-api-key' : 'sillytavern-proxy',
-            enabled: true,
-        };
-        return { plan: dispatchedPlan, snapshot, messages, connection, continuitySurface, storyMemoryFeatureForGeneration };
+    const assets = {}, references = [], omissions = [];
+    const cap = snapshot.referencesEnabled ? snapshot.planInput.provider.capabilities?.referenceImages?.maxCount : 0;
+    const limit = Number.isInteger(cap) && cap >= 0 ? Math.min(cap, 16) : 0;
+    const host = snapshot.hostReferenceState;
+    const candidates = snapshot.avatarEnabled && snapshot.referencesEnabled ? host.identities.map(identity => ({
+        id: identity.kind === 'user' ? 'host:user' : `host:character:${identity.id}`,
+        identityId: identity.id, sourceId: identity.id, assetId: identity.kind === 'user' ? 'asset:host-user' : `asset:${identity.id}`,
+        role: 'host-avatar', label: identity.label,
+    })) : [];
+    if (snapshot.previousImageEnabled && snapshot.previousImageGallery[0] && snapshot.referencesEnabled) candidates.push({
+        id: 'previous-image', assetId: 'asset:previous-image', role: 'legacy-previous', label: 'previous image',
+    });
+    // Admit the final ordered set before fetching any bytes; no cast inference.
+    for (const reference of candidates.slice(0, limit)) {
+        let artifact = null;
+        if (reference.role === 'host-avatar') artifact = await materializeCapturedAvatarSource(host.assetSources[reference.sourceId], context.signal);
+        else {
+            const url = await galleryItemToDataUrl(snapshot.previousImageGallery[0], context.signal);
+            if (url) { const match = /^data:([^;]+);base64,(.*)$/s.exec(url); if (match) artifact = { mimeType: match[1], data: match[2] }; }
+        }
+        if (artifact) { references.push(reference); assets[reference.assetId] = artifact; }
+        else omissions.push({ candidate: reference, id: reference.id, reason: 'asset-unavailable' });
+    }
+    for (const reference of candidates.slice(limit)) omissions.push({ candidate: reference, id: reference.id, reason: 'provider-cap' });
+    if (omissions.some(item => item.reason === 'asset-unavailable')) toastr.info('Some reference images were unavailable. Generating with the remaining references.', 'Context Image Generation');
+    // Live opt-out is monotone: a later opt-in never adds uncaptured references.
+    const live = extension_settings[extensionName];
+    for (let index = references.length - 1; index >= 0; index--) {
+        const reference = references[index];
+        if ((reference.role === 'host-avatar' && live.use_avatars !== true) || (reference.role !== 'host-avatar' && live.use_previous_image !== true)) {
+            references.splice(index, 1); delete assets[reference.assetId];
+            omissions.push({ candidate: reference, id: reference.id, reason: 'disabled-before-dispatch' });
+        }
+    }
+    const planInput = { ...snapshot.planInput, references, referencePlan: { selected: references, omitted: omissions }, referenceOmissions: omissions, canonSnapshot: { references: [], assets, omissions: [] } };
+    const plan = createGenerationPlan(planInput);
+    const messages = buildGenerationMessages(plan, assets, buildReferenceMessageParts(plan, assets));
+    const dispatchedPlan = createGenerationPlan({ ...planInput, messages });
+    lastGenerationPlanInspection = inspectGenerationPlan(dispatchedPlan);
+    const connection = snapshot.customConnection ? { ...snapshot.customConnection, providerId: dispatchedPlan.resolved.providerId, confirmedRevision: snapshot.confirmedRevision }
+        : { id: dispatchedPlan.resolved.connectionId, providerId: dispatchedPlan.resolved.providerId, kind: snapshot.providerRoute?.credentialKey ? 'browser-api-key' : 'sillytavern-proxy', enabled: true };
+    return { plan: dispatchedPlan, snapshot, messages, connection };
 }
 
 const sceneGenerationDispatchContexts = new WeakMap();
 const privateGenerationCredentials = new WeakMap();
+const privateRecoveryIds = new WeakMap();
 
 function createSceneGenerationPlanAdapter({ references }) {
     sceneGenerationDispatchContexts.set(references.plan, references);
@@ -2108,7 +1492,7 @@ function createSceneGenerationPlanAdapter({ references }) {
 async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {}) {
     const context = sceneGenerationDispatchContexts.get(dispatchedPlan);
     if (!context) throw new Error('Scene generation dispatch context is unavailable.');
-    const { snapshot, messages, connection, continuitySurface, storyMemoryFeatureForGeneration } = context;
+    const { snapshot, messages, connection } = context;
     const privateExecution = privateGenerationCredentials.get(snapshot.settingsSnapshot);
     if (!privateExecution) throw new Error('Private generation execution context is unavailable.');
     const activeCredential = privateExecution.apiKey;
@@ -2123,11 +1507,14 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
                 reverseProxy: privateExecution.reverseProxy,
                 fetchImpl: fetch,
                 getRequestHeaders,
-                mapAspectRatioToSize,
+                mapAspectRatioToSize: mapAspectRatioToImageSize,
                 telemetry: execution.telemetry,
             },
         });
         execution.retainArtifact?.(generated);
+        const generationRecord = createGenerationRecord(dispatchedPlan, generated, '', { provider: snapshot.providerRoute.provider.label, requestedImageSize: snapshot.settingsSnapshot.image_size, requestedAspectRatio: snapshot.settingsSnapshot.aspect_ratio });
+        const recoveryId = privateRecoveryIds.get(snapshot.settingsSnapshot);
+        if (recoveryId) pendingGenerationRecords.set(recoveryId, { ...generationRecord, artifactId: recoveryId });
         if (snapshot.customConnection) {
                 const currentSettings = extension_settings[extensionName];
                 const currentStore = getCustomConnectionStore(currentSettings);
@@ -2169,16 +1556,15 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
         return generated && typeof generated === 'object'
             ? {
                 ...generated,
-                __cigContinuitySnapshot: continuitySurface,
                 __cigSceneMetadata: createSceneArtifactMetadata(dispatchedPlan.scene),
-                __cigSceneState: cloneSnapshot(dispatchedPlan.scene?.state),
-                ...(storyMemoryFeatureForGeneration ? { __cigStoryMemoryFacts: storyMemoryFeatureForGeneration.buildStoryMemoryFactSnapshot(dispatchedPlan.scene?.state) } : {}),
+                __cigGenerationRecord: generationRecord,
             }
             : generated;
     } catch (error) {
         throw attachNormalizedProviderError(error, { providerId: dispatchedPlan.resolved.providerId, modelId: dispatchedPlan.resolved.modelId, activeSecrets: [activeCredential, privateExecution.reverseProxy] });
     } finally {
         privateGenerationCredentials.delete(snapshot.settingsSnapshot);
+        privateRecoveryIds.delete(snapshot.settingsSnapshot);
         sceneGenerationDispatchContexts.delete(dispatchedPlan);
     }
 }
@@ -2202,9 +1588,14 @@ const sceneGenerationKernel = createSceneGenerationKernel({
     generationKey: (request) => getGenerationKey(request.prompt, request.messageId ?? null, request.target ?? null),
     normalizeError: (error) => attachNormalizedProviderError(error, { providerId: error?.providerId || 'unknown', modelId: error?.modelId }),
     artifactRecovery: {
-        reserve: ({ snapshot, request }) => pendingArtifacts.reserve({ maxImageBytes: ARTIFACT_LIMITS.maxBytes, metadata: {
-            prompt: request.prompt.slice(0, 200), target: request.target || null, chat: snapshot.recoveryChat,
-        } }),
+        reserve: ({ snapshot, request, plan }) => {
+            const id = pendingArtifacts.reserve({ maxImageBytes: ARTIFACT_LIMITS.maxBytes, metadata: {
+                prompt: request.prompt.slice(0, 200), target: request.target || null, chat: snapshot.recoveryChat,
+            } });
+            privateRecoveryIds.set(snapshot.settingsSnapshot, id);
+            pendingGenerationRecords.set(id, createGenerationRecord(plan, {}, id, { provider: snapshot.providerRoute.provider.label, requestedImageSize: snapshot.settingsSnapshot.image_size, requestedAspectRatio: snapshot.settingsSnapshot.aspect_ratio }));
+            return id;
+        },
         retain: (id, artifact) => pendingArtifacts.retain(id, artifact),
         release: id => pendingArtifacts.release(id),
         failed: id => { if (pendingArtifacts.getArtifact(id)) pendingArtifacts.setState(id, 'failed'); },
@@ -2235,7 +1626,6 @@ async function galleryItemToDataUrl(item, signal) {
 
 async function addToGallery(imageData, prompt, messageId = null, existingPath = null, sourceMetadata = undefined) {
     const recovery = sourceMetadata?.attachmentStatus === 'not-attached';
-    if (!recovery && !extraStoryToolEnabled('gallery') && !extraStoryToolEnabled('appearanceMemory')) return;
     const settings = extension_settings[extensionName];
 
     if (!settings.gallery) {
@@ -2266,7 +1656,7 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
         messageId: messageId,
         ...(galleryChatId ? { chatId: galleryChatId } : {}),
         ...(sourceMetadata?.mimeType ? { mimeType: sourceMetadata.mimeType } : {}),
-        ...(sourceMetadata ? { sourceMetadata } : {}),
+        ...(sourceMetadata ? { sourceMetadata: { ...sourceMetadata, ...(sourceMetadata.generationRecord ? { generationRecord: { ...sourceMetadata.generationRecord, artifactId: galleryId, result: 'saved-to-gallery' } } : {}) } } : {}),
     };
     const mutateGallery = () => {
         previouslyRendered = [...settings.gallery];
@@ -2274,7 +1664,9 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
         if (previousIndex >= 0) settings.gallery.splice(previousIndex, 1);
         settings.gallery.unshift(insertedItem);
 
-        settings.gallery = trimGalleryToLimit(settings.gallery, MAX_GALLERY_SIZE, settings.rp_library).gallery;
+        const trimmed = stageGalleryMutation({ settings, kind: 'trim', limit: MAX_GALLERY_SIZE });
+        settings.gallery = trimmed.gallery;
+        settings.legacy_gallery_archive = trimmed.archive;
     };
 
     if (recovery) {
@@ -2310,11 +1702,7 @@ function createGalleryTile(item, index) {
     bindGalleryImage(image[0], item);
     preview.appendTo(thumb);
     const overlay = $('<div class="cig_gallery_item_overlay"></div>');
-    $('<button type="button" class="cig_gallery_action cig_gallery_remember" title="Remember this look" aria-label="Remember this look">')
-        .attr('data-index', index)
-        .append($('<i class="fa-solid fa-user-pen" aria-hidden="true"></i>'))
-        .appendTo(overlay);
-    $('<button type="button" class="cig_gallery_action cig_gallery_delete" title="Delete image" aria-label="Delete image">')
+    $('<button type="button" class="cig_gallery_action cig_gallery_delete" title="Remove from Gallery" aria-label="Remove from Gallery">')
         .attr('data-index', index)
         .append($('<i class="fa-solid fa-trash" aria-hidden="true"></i>'))
         .appendTo(overlay);
@@ -2357,7 +1745,7 @@ function removeGalleryTile(index) {
 
 function renderGallery() {
     galleryImageViews.clear('gallery');
-    const visible = extraStoryToolEnabled('gallery') || hasRecoveryImages();
+    const visible = true;
     $('#cig_gallery').prop('hidden', !visible);
     if (!visible) return;
     const settings = extension_settings[extensionName];
@@ -2401,249 +1789,6 @@ function captureHostAppearanceContext(contextValue = getContext()) {
         groupCharacterAvatars: groupMembers.map((entry) => entry?.avatar).filter(Boolean),
         assetSources,
     });
-}
-
-function getAppearanceIdentityChoices({ includeSavedAppearance = true, hostContext = null, libraryValue, chatStateValue } = {}) {
-    const host = hostContext || captureHostAppearanceContext();
-    const library = includeSavedAppearance ? (libraryValue ?? extension_settings[extensionName]?.rp_library) : undefined;
-    const chatState = includeSavedAppearance ? (chatStateValue ?? chat_metadata?.[CHAT_CANON_KEY]) : undefined;
-    const chatIdentities = includeSavedAppearance
-        ? Object.values(library?.identities || {}).filter((identity) => identity.kind === 'npc' && identity.durable === false)
-        : [];
-    const choices = listAppearanceIdentityChoices({
-        activeCharacter: host.activeCharacter,
-        persona: host.persona,
-        groupMembers: host.groupMembers,
-        chatIdentities,
-        library,
-        currentChatId: host.currentChatId,
-        chatState,
-    });
-    if (!includeSavedAppearance) return choices;
-    // A persona avatar key is part of the stable identity ID. If this chat
-    // already pinned a prior persona, keep that exact identity in the active
-    // catalogue until the player deliberately replaces it.
-    const canon = migrateChatCanon(chatState);
-    const currentPersonaId = host.personaAvatar ? `user:${host.personaAvatar}` : 'user:display';
-    const pinnedPersona = Object.values(canon.identityPins || {}).find((pin) => pin?.role === 'persona') || null;
-    if (pinnedPersona && pinnedPersona.identityId !== currentPersonaId && !choices.some((identity) => identity.id === pinnedPersona.identityId)) {
-        const pinnedHostKey = String(pinnedPersona.sourceId || pinnedPersona.identityId).replace(/^user:/u, '');
-        const currentIndex = choices.findIndex((identity) => identity.kind === 'user');
-        const pinned = { id: pinnedPersona.identityId, kind: 'user', label: 'Pinned persona', hostKey: pinnedHostKey, durable: true };
-        if (currentIndex >= 0) choices.splice(currentIndex, 1, pinned); else choices.push(pinned);
-    }
-    return choices;
-}
-
-function continuityHostSources(hostContext = null) {
-    const host = hostContext || captureHostAppearanceContext();
-    return [host.activeCharacter, ...(host.groupMembers || []), host.persona].filter(Boolean);
-}
-
-function identityHostRecord(identity, { hostContext = null, chatState = null, allowAppearanceState = true } = {}) {
-    const effectiveHostContext = hostContext || captureHostAppearanceContext();
-    const effectiveChatState = allowAppearanceState ? (chatState ?? chat_metadata?.[CHAT_CANON_KEY]) : null;
-    const id = String(identity?.id || '');
-    const hostKey = String(identity?.hostKey || id.replace(/^(?:character|user):/u, '')).trim();
-    const canon = allowAppearanceState ? migrateChatCanon(effectiveChatState) : null;
-    const pin = allowAppearanceState ? getChatIdentityPin(canon, id, identity?.kind === 'user' ? 'persona' : identity?.kind) : null;
-    const pinnedHostKey = pin?.sourceId === id ? String(pin.sourceId).replace(/^(?:character|user):/u, '') : '';
-    const current = continuityHostSources(effectiveHostContext).find((record) => String(record.avatar || record.hostKey || '').trim() === hostKey);
-    if (current) return current;
-    if (pin?.identityId === id) return pinnedHostKey ? { avatar: pinnedHostKey } : null;
-    return identity?.kind === 'user' ? { description: effectiveHostContext.persona?.description || '' } : null;
-}
-
-function continuityTruths(identities, { hostContext = null, chatState = null, allowAppearanceState = true } = {}) {
-    const effectiveHostContext = hostContext || captureHostAppearanceContext();
-    const effectiveChatState = allowAppearanceState ? (chatState ?? chat_metadata?.[CHAT_CANON_KEY]) : null;
-    return buildAppearanceTruths({
-        identities,
-        sources: (identity) => {
-            const record = identityHostRecord(identity, { hostContext: effectiveHostContext, chatState: effectiveChatState, allowAppearanceState });
-            if (!record) return {};
-            const avatar = record.avatar
-                ? { path: identity.kind === 'character' ? `/characters/${encodeURIComponent(record.avatar)}` : getAvatarPath(record.avatar), characterId: identity.id }
-                : null;
-            const source = allowAppearanceState ? getChatAppearanceSource(migrateChatCanon(effectiveChatState), identity.id, identity.kind === 'user' ? 'persona' : '') : null;
-            return { avatar, description: record.description || '', sourcePreference: source?.sourceType || 'auto' };
-        },
-    });
-}
-
-function appearanceSourcePreferences(chatState = chat_metadata?.[CHAT_CANON_KEY]) {
-    const canon = migrateChatCanon(chatState);
-    return canon.appearanceSources || {};
-}
-
-function chatCastPreferences() {
-    return getChatCastOverrides(chat_metadata?.[CHAT_CANON_KEY]);
-}
-
-async function persistCurrentChatCanon(candidate) {
-    return persistChatCanonMetadata({
-        metadata: chat_metadata,
-        candidate,
-        save: saveChatConditional,
-    });
-}
-
-function chooseChatCastOverride(identityId, action) {
-    const identity = getAppearanceIdentityChoices().find((entry) => entry.id === identityId);
-    if (!identity) return { status: 'unavailable' };
-    const candidate = setChatCastOverride(chat_metadata?.[CHAT_CANON_KEY], identity.id, action);
-    void persistCurrentChatCanon(candidate);
-    renderChatAppearanceSources();
-    return { status: 'selected', identityId: identity.id, action };
-}
-
-function chooseAppearanceSource(identityId, sourceType) {
-    const context = getContext();
-    const identity = getAppearanceIdentityChoices().find((entry) => entry.id === identityId)
-        || (identityId === `user:${user_avatar || 'display'}` ? { id: identityId, kind: 'user', hostKey: user_avatar || 'display', label: name1 || 'User' } : null)
-        || (identityId === `character:${context.characters?.[context.characterId]?.avatar || ''}` ? { id: identityId, kind: 'character', hostKey: context.characters?.[context.characterId]?.avatar, label: context.name2 || 'Character' } : null);
-    if (!identity || !['auto', 'avatar', 'description'].includes(sourceType)) return { status: 'unavailable' };
-    const role = identity.kind === 'user' ? 'persona' : identity.kind;
-    const next = setChatAppearanceSource(chat_metadata?.[CHAT_CANON_KEY], identity.id, { identityId: identity.id, sourceId: identity.id, sourceType, role });
-    void persistCurrentChatCanon(next);
-    renderChatAppearanceSources();
-    return { status: 'selected', identityId: identity.id, sourceType };
-}
-
-function chooseIdentityPin(identityId, action = 'pin') {
-    const identity = getAppearanceIdentityChoices().find((entry) => entry.id === identityId);
-    if (!identity) return { status: 'unavailable' };
-    const canon = migrateChatCanon(chat_metadata?.[CHAT_CANON_KEY]);
-    const role = identity.kind === 'user' ? 'persona' : identity.kind;
-    const currentPin = Object.values(canon.identityPins || {}).find((pin) => pin?.role === role) || getChatIdentityPin(canon, identity.id, role);
-    if (action === 'unpin') {
-        void persistCurrentChatCanon(clearChatIdentityPin(canon, currentPin?.identityId || identity.id));
-    } else {
-        if (currentPin && currentPin.identityId !== identity.id && typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm('Replace the pinned identity for this chat?')) return { status: 'cancelled' };
-        void persistCurrentChatCanon(setChatIdentityPin(canon, identity.id, { sourceId: identity.id, role }));
-    }
-    renderChatAppearanceSources();
-    return { status: action === 'unpin' ? 'unpinned' : 'pinned', identityId: identity.id };
-}
-
-function presentContinuityIdentities(message = null) {
-    const choices = getAppearanceIdentityChoices();
-    const context = getContext();
-    const group = context.groups?.find((entry) => String(entry.id) === String(context.groupId));
-    const groupKeys = new Set((group?.members || []).map((avatar) => String(avatar)));
-    const isPresent = (identity) => identity.kind === 'character'
-        && (!context.groupId || groupKeys.has(String(identity.hostKey)) || identity.hostKey === context.characters?.[context.characterId]?.avatar);
-    const present = choices.filter((identity) => isPresent(identity) || (message?.is_user && identity.kind === 'user' && identity.hostKey === user_avatar));
-    return present.filter((identity, index, all) => all.findIndex((item) => item.id === identity.id) === index);
-}
-
-function safeNpcId(chatId, name) {
-    const chatPart = String(chatId || 'chat').replace(/[^a-zA-Z0-9_-]/gu, '-').slice(0, 80);
-    const namePart = String(name || 'npc').trim().toLocaleLowerCase('und').replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-+|-+$/gu, '').slice(0, 60) || 'npc';
-    return `npc:${chatPart}:${namePart}`;
-}
-
-async function chooseAppearanceIdentity(defaultLabel = '') {
-    const context = getContext();
-    const choices = getAppearanceIdentityChoices();
-    const content = document.createElement('div');
-    content.className = 'cig_appearance_dialog';
-
-    const description = document.createElement('p');
-    description.textContent = 'Choose who this whole image represents. The extension will not guess from a multi-person image.';
-    content.appendChild(description);
-
-    const label = document.createElement('label');
-    label.className = 'text_label';
-    label.textContent = 'Identity';
-    const select = document.createElement('select');
-    select.className = 'text_pole';
-    select.id = 'cig_appearance_identity';
-    select.setAttribute('aria-label', 'Identity for saved appearance');
-    for (const identity of choices) {
-        const option = document.createElement('option');
-        option.value = identity.id;
-        option.textContent = identity.label;
-        select.appendChild(option);
-    }
-    const npcOption = document.createElement('option');
-    npcOption.value = '__chat_npc__';
-    npcOption.textContent = 'Named NPC in this chat…';
-    select.appendChild(npcOption);
-    label.appendChild(select);
-    content.appendChild(label);
-
-    const npcLabel = document.createElement('label');
-    npcLabel.className = 'text_label cig_appearance_npc_name';
-    npcLabel.textContent = 'NPC name';
-    npcLabel.hidden = true;
-    const npcInput = document.createElement('input');
-    npcInput.className = 'text_pole';
-    npcInput.type = 'text';
-    npcInput.maxLength = 80;
-    npcInput.placeholder = 'e.g. The guard';
-    npcInput.setAttribute('aria-label', 'Named NPC');
-    npcLabel.appendChild(npcInput);
-    content.appendChild(npcLabel);
-
-    const lookLabel = document.createElement('label');
-    lookLabel.className = 'text_label';
-    lookLabel.textContent = 'Look name (optional)';
-    const lookInput = document.createElement('input');
-    lookInput.className = 'text_pole';
-    lookInput.type = 'text';
-    lookInput.maxLength = 120;
-    lookInput.value = String(defaultLabel || '').slice(0, 120);
-    lookInput.placeholder = 'e.g. Evening look';
-    lookInput.setAttribute('aria-label', 'Optional look name');
-    lookLabel.appendChild(lookInput);
-    content.appendChild(lookLabel);
-
-    select.addEventListener('change', () => {
-        npcLabel.hidden = select.value !== '__chat_npc__';
-        if (!npcLabel.hidden) npcInput.focus();
-    });
-
-    const popup = new Popup(content, POPUP_TYPE.TEXT, null, {
-        okButton: 'Remember',
-        cancelButton: 'Cancel',
-        animation: 'fast',
-    });
-    const result = await popup.show();
-    if (result !== POPUP_RESULT.AFFIRMATIVE) return null;
-    if (select.value === '__chat_npc__') {
-        const labelText = npcInput.value.trim();
-        if (!labelText) {
-            toastr.warning('Enter a name for the chat NPC.', 'Context Image Generation');
-            return null;
-        }
-        return {
-            identity: { id: safeNpcId(context.chatId, labelText), kind: 'npc', label: labelText, aliases: [labelText], chatId: context.chatId || null, durable: false },
-            label: lookInput.value.trim() || defaultLabel || 'Saved appearance',
-        };
-    }
-    const identity = choices.find((entry) => entry.id === select.value) || null;
-    return identity ? { identity, label: lookInput.value.trim() || defaultLabel || 'Saved appearance' } : null;
-}
-
-function capturedChatTarget(identityId, expectedRevision, activeLookId, mediaTarget = null) {
-    const context = getContext();
-    const groupId = context.groupId || null;
-    const requestBody = groupId
-        ? { id: context.chatId }
-        : { avatar_url: context.characters?.[context.characterId]?.avatar, file_name: context.chatId };
-    return {
-        chatId: context.chatId,
-        groupId,
-        identityId,
-        expectedRevision,
-        activeLookId,
-        requestBody,
-        chatData: cloneSnapshot(context.chat || []),
-        metadata: cloneSnapshot(chat_metadata),
-        ...(mediaTarget ? mediaTarget : {}),
-        ...(mediaTarget && !mediaTarget.lookId && activeLookId ? { lookId: activeLookId } : {}),
-    };
 }
 
 function normalizeScenePendingStore(value) {
@@ -2835,591 +1980,6 @@ function chatCaptureIsCurrent(captured) {
     return getContext().chatId === captured.chatId && chatLifecycleEpoch.isCurrent(captured.epoch);
 }
 
-function currentVisibleCanonMedia(target) {
-    const message = getContext().chat?.[Number(target?.messageId)];
-    const media = message?.extra?.media;
-    if (!Array.isArray(media)) return null;
-    return media.find((entry) => buildVisibleCanonMediaArtifactId({ messageId: target.messageId, media: entry }) === target.artifactId && entry.url === target.mediaUrl) || null;
-}
-
-function visibleCanonCaptureIsCurrent(captured) {
-    if (!chatCaptureIsCurrent(captured)) return false;
-    return !captured.mediaTarget || Boolean(currentVisibleCanonMedia(captured.mediaTarget));
-}
-
-function visibleCanonMediaLinkSnapshot(target) {
-    return currentVisibleCanonMedia(target)?.cig_visible_canon || null;
-}
-
-function setVisibleCanonMediaLink(target, link) {
-    const message = getContext().chat?.[Number(target?.messageId)];
-    const media = message?.extra?.media;
-    if (!Array.isArray(media)) return false;
-    const index = media.findIndex((entry) => buildVisibleCanonMediaArtifactId({ messageId: target.messageId, media: entry }) === target.artifactId && entry.url === target.mediaUrl);
-    if (index < 0) return false;
-    if (link) media[index] = linkVisibleCanonMediaArtifact(media[index], { messageId: target.messageId, identityId: link.identityId, lookId: link.lookId });
-    else {
-        const next = { ...media[index] };
-        delete next.cig_visible_canon;
-        delete next.cig_artifact_id;
-        media[index] = next;
-    }
-    return true;
-}
-
-function visibleCanonPendingLink(captured, identityId, lookId, candidate, expectedFingerprint) {
-    const target = captured?.mediaTarget;
-    return target && {
-        ...target,
-        chatId: captured.chatId,
-        identityId,
-        lookId,
-        epoch: captured.epoch,
-        expectedFingerprint,
-        candidate,
-    };
-}
-
-function saveVisibleCanonChat() {
-    return saveChatConditional();
-}
-
-function scheduleVisibleCanonPendingSettingsRetry(link) {
-    setTimeout(async () => {
-        const settings = extension_settings[extensionName];
-        settings.visible_canon_pending = queueVisibleCanonPending(createVisibleCanonPendingState({ pending: settings.visible_canon_pending }), link).pending;
-        try { await saveSettings(); }
-        catch { scheduleVisibleCanonPendingSettingsRetry(link); }
-    }, 1500);
-}
-
-function scheduleChatCanonReconciliation({ operationId, captured, target, candidate, identityId, expectedCurrentFingerprint, mediaTarget = null }) {
-    const retry = () => {
-        void reconcilePendingOperation(operationId, async () => {
-            if (mediaTarget && visibleCanonCaptureIsCurrent(captured)) {
-                chat_metadata[CHAT_CANON_KEY] = candidate;
-                setVisibleCanonMediaLink(mediaTarget, { identityId, lookId: mediaTarget.lookId });
-                await saveVisibleCanonChat(mediaTarget);
-            }
-            const bindingVerification = await verifyPersistedChatBinding({ target, fetchImpl: fetch, getHeaders: getRequestHeaders });
-            const mediaVerification = mediaTarget
-                ? await verifyPersistedChatMediaLink({ target: { ...target, ...mediaTarget }, fetchImpl: fetch, getHeaders: getRequestHeaders })
-                : { status: 'confirmed' };
-            const verification = bindingVerification.status === 'confirmed' && mediaVerification.status === 'confirmed'
-                ? { status: 'confirmed', bindingVerification, mediaVerification }
-                : { status: bindingVerification.status === 'indeterminate' || mediaVerification.status === 'indeterminate' ? 'indeterminate' : 'confirmed-absent', bindingVerification, mediaVerification };
-            if (verification.status === 'confirmed' && visibleCanonCaptureIsCurrent(captured) && chatCanonRevisionFingerprint(chat_metadata[CHAT_CANON_KEY], identityId) === expectedCurrentFingerprint) {
-                chat_metadata[CHAT_CANON_KEY] = candidate;
-                if (mediaTarget) setVisibleCanonMediaLink(mediaTarget, { identityId, lookId: mediaTarget.lookId });
-                renderAppearanceList();
-            }
-            return verification;
-        }).then((result) => {
-            if (result?.status !== 'confirmed') setTimeout(retry, 1500);
-        });
-    };
-    setTimeout(retry, 1500);
-}
-
-async function resumePendingAppearanceOperations() {
-    const settings = extension_settings[extensionName];
-    const library = migrateAppearanceLibrary(settings?.rp_library);
-    if (!Object.keys(library.operations || {}).length) return { status: 'nothing-to-do', library };
-    if (Object.values(library.operations || {}).some((operation) => ['pending-migration', 'pending-clear'].includes(operation?.status))) {
-        return runClearGalleryPreservingLooks({ gallery: settings.gallery || [], io: appearanceMigrationIo(), withinExclusive: true });
-    }
-    const result = await reconcileAppearanceOperations({
-        library,
-        verifyRevision: (revision) => verifyPersistedExtensionLibrary({ expectedRevision: revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-        saveLibrary: async (candidate) => { settings.rp_library = candidate; await saveSettings(); },
-        verifySaved: (revision) => verifyPersistedExtensionLibrary({ expectedRevision: revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-        deleteFile: (url) => deleteAppearanceAssetFile(url, fetch, getRequestHeaders),
-    });
-    settings.rp_library = result.library;
-    renderAppearanceList();
-    return result;
-}
-
-function appearanceMigrationIo() {
-    const settings = extension_settings[extensionName];
-    return {
-        runExclusive: (operation) => enqueueLibraryMutation(operation),
-        readLibrary: async () => readPersistedExtensionLibrary({ fetchImpl: fetch, getHeaders: getRequestHeaders }),
-        saveLibrary: async (library) => { settings.rp_library = library; await saveSettings(); },
-        verifyLibrary: (revision) => verifyPersistedExtensionLibrary({ expectedRevision: revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-        readDataUrl: async (item) => {
-            if (item.imageData) return `data:${item.mimeType || 'image/png'};base64,${item.imageData}`;
-            const response = await fetch(item.url, { method: 'GET', headers: getRequestHeaders() });
-            if (!response.ok) throw new Error('The legacy Gallery image could not be read.');
-            return getBase64Async(await response.blob());
-        },
-        saveBase64: (data, folder, filename, extension) => saveBase64AsFile(data, folder, filename, extension),
-        targetExists: async (url) => {
-            try {
-                const response = await fetch(url, { method: 'GET', headers: getRequestHeaders(), cache: 'no-store', redirect: 'error' });
-                if (response.ok) return { status: 'confirmed-present' };
-                if (response.status === 404) return { status: 'confirmed-absent' };
-                return { status: 'indeterminate' };
-            } catch (error) { return { status: 'indeterminate', error }; }
-        },
-        saveClearedState: async ({ library, gallery }) => { settings.rp_library = library; settings.gallery = gallery; await saveSettings(); },
-        verifyClearedState: (revision) => verifyPersistedGalleryClear({ expectedRevision: revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-        setLocalState: ({ library, gallery }) => {
-            settings.rp_library = library;
-            settings.gallery = gallery;
-            galleryRenderState.markDirty();
-            galleryRenderState.refresh({ force: true });
-            renderAppearanceList();
-        },
-        uuid: () => crypto.randomUUID(),
-    };
-}
-
-async function persistOrphanCleanupRetry(libraryValue, url, { alreadyQueued = true, operationId = `orphan-cleanup:${crypto.randomUUID()}` } = {}) {
-    const result = await persistOrphanCleanupRecovery({
-        library: libraryValue,
-        url,
-        operationId,
-        readLatest: async () => {
-            const latest = await readPersistedExtensionLibrary({ fetchImpl: fetch, getHeaders: getRequestHeaders });
-            return latest.status === 'confirmed' ? latest.library : libraryValue;
-        },
-        saveLibrary: async (candidate) => { extension_settings[extensionName].rp_library = candidate; await saveSettings(); },
-        verifySaved: (revision) => verifyPersistedExtensionLibrary({ expectedRevision: revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-        alreadyQueued,
-    });
-    extension_settings[extensionName].rp_library = result.library;
-    if (result.status === 'tracked') {
-        scheduleLibraryPromotionReconciliation(operationId, result.library.revision);
-    } else {
-        scheduleOrphanCleanupPersistenceRetry(result.library, url, operationId);
-    }
-    return result;
-}
-
-function scheduleOrphanCleanupPersistenceRetry(library, url, operationId) {
-    setTimeout(() => {
-        void persistOrphanCleanupRetry(library, url, { alreadyQueued: false, operationId });
-    }, 1500);
-}
-
-function scheduleLibraryPromotionReconciliation(operationId, _expectedRevision) {
-    setTimeout(() => {
-        void reconcilePendingOperation(operationId, async () => {
-            return resumePendingAppearanceOperations();
-        });
-    }, 1500);
-}
-
-async function resumePendingVisibleCanonLinks() {
-    const canon = migrateChatCanon(chat_metadata[CHAT_CANON_KEY]);
-    const settings = extension_settings[extensionName];
-    const currentChatId = getContext().chatId;
-    const globalPending = createVisibleCanonPendingState({ pending: settings.visible_canon_pending }).pending;
-    const globalSplit = splitVisibleCanonPendingByChat({ pending: globalPending }, currentChatId);
-    const chatSplit = splitVisibleCanonPendingByChat({ pending: canon.visibleCanonPending }, currentChatId);
-    const pendingState = createVisibleCanonPendingState({ pending: { ...globalSplit.active, ...chatSplit.active } });
-    if (Object.keys(pendingState.pending).length === 0) return { status: 'nothing-to-do' };
-    const pendingLinks = Object.values(pendingState.pending);
-    const isCurrent = (link) => getContext().chatId === currentChatId && Boolean(currentVisibleCanonMedia(link));
-    let replayedCanon = null;
-    let replayIncomplete = false;
-    const resumed = await resumeVisibleCanonPending(pendingState, async (link) => {
-        if (!link.candidate?.revision || !link.expectedFingerprint) return { status: 'confirmed' };
-        if (!currentVisibleCanonMedia(link)) return { status: 'stale' };
-        const currentCanon = migrateChatCanon(chat_metadata[CHAT_CANON_KEY]);
-        const currentFingerprint = chatCanonRevisionFingerprint(currentCanon, link.identityId);
-        if (currentFingerprint !== link.expectedFingerprint && currentCanon.revision !== link.candidate.revision) return { status: 'confirmed' };
-        const replayCandidate = finalizeVisibleCanonPendingReplay({
-            currentCanon,
-            replayedCanon: link.candidate,
-            activePending: pendingState.pending,
-        });
-        chat_metadata[CHAT_CANON_KEY] = replayCandidate;
-        const result = await reconcileVisibleCanonPendingLink(link, {
-            isCurrent,
-            save: async () => {
-                setVisibleCanonMediaLink(link, { identityId: link.identityId, lookId: link.lookId });
-                await saveVisibleCanonChat();
-            },
-            verify: async () => {
-                const target = capturedChatTarget(link.identityId, link.candidate.revision, link.lookId, link);
-                const binding = await verifyPersistedChatBinding({ target, fetchImpl: fetch, getHeaders: getRequestHeaders });
-                const media = await verifyPersistedChatMediaLink({ target, fetchImpl: fetch, getHeaders: getRequestHeaders });
-                return binding.status === 'confirmed' && media.status === 'confirmed'
-                    ? { status: 'confirmed', binding, media }
-                    : { status: binding.status === 'indeterminate' || media.status === 'indeterminate' ? 'indeterminate' : 'confirmed-absent', binding, media };
-            },
-        });
-        if (result?.status === 'confirmed') replayedCanon = replayCandidate;
-        else replayIncomplete = true;
-        return result;
-    }, { isCurrent });
-    const activePending = resumed.state.pending;
-    const nextGlobalPending = { ...globalSplit.foreign, ...chatSplit.foreign, ...activePending };
-    const pendingChanged = JSON.stringify(pendingState.pending) !== JSON.stringify(activePending);
-    const chatCleanupNeeded = !replayIncomplete && (Boolean(replayedCanon) || (Object.keys(chatSplit.active).length > 0 && pendingChanged));
-    const settingsChanged = JSON.stringify(globalPending) !== JSON.stringify(nextGlobalPending);
-    const lifecycleCurrent = pendingLinks.every(isCurrent);
-    if (!lifecycleCurrent) return resumed;
-    if (chatCleanupNeeded) {
-        chat_metadata[CHAT_CANON_KEY] = finalizeVisibleCanonPendingReplay({
-            currentCanon: migrateChatCanon(chat_metadata[CHAT_CANON_KEY]),
-            replayedCanon,
-            activePending,
-        });
-        await saveVisibleCanonChat();
-    }
-    if (settingsChanged) {
-        settings.visible_canon_pending = nextGlobalPending;
-        await saveSettings();
-    }
-    return resumed;
-}
-
-async function persistChatCanonChange({ captured, candidate, identityId, activeLookId, mediaTarget = null }) {
-    const target = capturedChatTarget(identityId, candidate.revision, activeLookId, mediaTarget);
-    const operationId = `chat-canon:${crypto.randomUUID()}`;
-    const expectedCurrentFingerprint = chatCanonRevisionFingerprint(chat_metadata[CHAT_CANON_KEY], identityId);
-    const linkedLookId = mediaTarget?.lookId || activeLookId;
-    const pendingLink = visibleCanonPendingLink(captured, identityId, linkedLookId, candidate, expectedCurrentFingerprint);
-    const candidateWithPending = pendingLink
-        ? { ...candidate, visibleCanonPending: queueVisibleCanonPending(createVisibleCanonPendingState({ pending: candidate.visibleCanonPending }), pendingLink).pending }
-        : candidate;
-    if (pendingLink) {
-        const settings = extension_settings[extensionName];
-        settings.visible_canon_pending = queueVisibleCanonPending(createVisibleCanonPendingState({ pending: settings.visible_canon_pending }), pendingLink).pending;
-        try {
-            await saveSettings();
-            const pendingVerification = await verifyPersistedVisibleCanonPending({ pending: pendingLink, fetchImpl: fetch, getHeaders: getRequestHeaders });
-            if (pendingVerification.status !== 'confirmed') {
-                scheduleVisibleCanonPendingSettingsRetry(pendingLink);
-                return { status: 'indeterminate', message: 'Pending canon recovery was not confirmed; chat save deferred.' };
-            }
-        } catch {
-            scheduleVisibleCanonPendingSettingsRetry(pendingLink);
-            return { status: 'indeterminate', message: 'Pending canon recovery could not be recorded; chat save deferred.' };
-        }
-    }
-    const previousState = () => ({ canon: chat_metadata[CHAT_CANON_KEY], mediaLink: mediaTarget ? visibleCanonMediaLinkSnapshot(mediaTarget) : null });
-    return persistVerifiedChatMutation({
-        captured,
-        isCurrent: visibleCanonCaptureIsCurrent,
-        getState: previousState,
-        setState: (value) => {
-            chat_metadata[CHAT_CANON_KEY] = value.canon;
-            if (mediaTarget) setVisibleCanonMediaLink(mediaTarget, value.mediaLink);
-        },
-        nextState: { canon: candidateWithPending, mediaLink: pendingLink ? { artifactId: pendingLink.artifactId, identityId, lookId: linkedLookId } : previousState().mediaLink },
-        getRevision: (value) => value?.canon?.revision,
-        saveMetadata: () => saveVisibleCanonChat(mediaTarget),
-        verify: async () => {
-            const bindingVerification = await verifyPersistedChatBinding({ target, fetchImpl: fetch, getHeaders: getRequestHeaders });
-            const mediaVerification = mediaTarget
-                ? await verifyPersistedChatMediaLink({ target, fetchImpl: fetch, getHeaders: getRequestHeaders })
-                : { status: 'confirmed' };
-            if (bindingVerification.status === 'confirmed' && mediaVerification.status === 'confirmed') return { status: 'confirmed', bindingVerification, mediaVerification };
-            return { status: bindingVerification.status === 'indeterminate' || mediaVerification.status === 'indeterminate' ? 'indeterminate' : 'confirmed-absent', bindingVerification, mediaVerification };
-        },
-        scheduleReconcile: () => scheduleChatCanonReconciliation({ operationId, captured, target, candidate: candidateWithPending, identityId, expectedCurrentFingerprint, mediaTarget: pendingLink || mediaTarget }),
-        preservePendingState: Boolean(pendingLink),
-    });
-}
-
-function appearanceFeatureController() {
-    return createAppearanceFeatureController({
-        isCurrent: chatCaptureIsCurrent,
-        getFingerprint: (identityId) => chatCanonRevisionFingerprint(chat_metadata[CHAT_CANON_KEY], identityId),
-        persistChat: ({ captured, candidate, identityId, activeLookId, mediaTarget }) => persistChatCanonChange({ captured, candidate, identityId, activeLookId, mediaTarget }),
-        promoteLook: async ({ promoted }) => promoted,
-        persistLibrary: async () => ({ status: 'confirmed' }),
-    });
-}
-
-async function persistAppearanceLibraryMutation(mutate) {
-    const settings = extension_settings[extensionName];
-    const result = await runRebasedLibraryMutation({
-        readLatest: async () => {
-            const latest = await readPersistedExtensionLibrary({ fetchImpl: fetch, getHeaders: getRequestHeaders });
-            return latest.status === 'confirmed' ? latest.library : settings.rp_library;
-        },
-        mutate: async (latest) => {
-            const candidate = migrateAppearanceLibrary(await mutate(latest));
-            candidate.revision = `appearance:${crypto.randomUUID()}`;
-            return candidate;
-        },
-        saveLibrary: async (candidate) => { settings.rp_library = candidate; await saveSettings(); },
-        verifySaved: (candidate) => verifyPersistedExtensionLibrary({ expectedRevision: candidate.revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-    });
-    settings.rp_library = result.status === 'confirmed' ? result.library : result.candidate;
-    return result;
-}
-
-function scheduleVisibleCanonGalleryLinkRetry({ artifactId, identityId, lookId }) {
-    setTimeout(() => {
-        void persistVisibleCanonGalleryLink({ artifactId, identityId, lookId, retry: false, notify: false });
-    }, 1500);
-}
-
-async function persistVisibleCanonGalleryLink({ artifactId, identityId, lookId, retry = true, notify = true } = {}) {
-    const settings = extension_settings[extensionName];
-    const linkedIndex = (settings.gallery || []).findIndex((entry) => galleryArtifactKey(entry) === artifactId);
-    if (linkedIndex < 0) return { status: 'confirmed-absent' };
-    settings.gallery[linkedIndex] = linkVisibleCanonGalleryArtifact(settings.gallery[linkedIndex], { identityId, lookId });
-    try {
-        await saveSettings();
-        const verification = await verifyPersistedGalleryArtifact({ artifactId, expectedIdentityId: identityId, expectedLookId: lookId, fetchImpl: fetch, getHeaders: getRequestHeaders });
-        if (verification.status !== 'confirmed' && retry) scheduleVisibleCanonGalleryLinkRetry({ artifactId, identityId, lookId });
-        if (verification.status !== 'confirmed' && notify) toastr.info('The selected identity link is pending persistence and will be retried shortly.', 'Context Image Generation');
-        return verification;
-    } catch (error) {
-        if (retry) scheduleVisibleCanonGalleryLinkRetry({ artifactId, identityId, lookId });
-        if (notify) {
-            toastr.info('The selected identity link is pending persistence and will be retried shortly.', 'Context Image Generation');
-            debugLog.warn('legacy-link-pending');
-        }
-        return { status: 'indeterminate', error };
-    }
-}
-
-async function rememberGalleryAppearance(index, mediaTarget = null) {
-    const settings = extension_settings[extensionName];
-    const item = settings.gallery?.[index];
-    if (!item) return;
-    if (!mediaTarget && item.messageId !== null && item.messageId !== undefined) mediaTarget = visibleCanonMediaTarget(item.messageId, item.url);
-    const captured = { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture(), ...(mediaTarget ? { mediaTarget } : {}) };
-    const selection = await chooseAppearanceIdentity(item.prompt || 'Saved appearance');
-    if (!selection) return;
-    const { identity, label } = selection;
-    if (getContext().chatId !== captured.chatId || !chatLifecycleEpoch.isCurrent(captured.epoch)) {
-        toastr.info('The chat changed before the look was saved. Please try again in the intended chat.', 'Context Image Generation');
-        return;
-    }
-
-    const activation = await runRememberAppearance({
-        captured, identity, label, item,
-        io: {
-            isCurrent: visibleCanonCaptureIsCurrent,
-            runExclusive: (operation) => enqueueLibraryMutation(operation),
-            readLibrary: async () => {
-                const authoritative = await readPersistedExtensionLibrary({ fetchImpl: fetch, getHeaders: getRequestHeaders });
-                if (authoritative.status === 'confirmed') settings.rp_library = migrateAppearanceLibrary(authoritative.library);
-                return authoritative;
-            },
-            readDataUrl: async (galleryItem) => {
-                if (galleryItem.imageData) return `data:${galleryItem.mimeType || 'image/png'};base64,${galleryItem.imageData}`;
-                const response = await fetch(galleryItem.url);
-                if (!response.ok) throw new Error('The Gallery image could not be read.');
-                if (!chatCaptureIsCurrent(captured)) throw new Error('The chat changed before the Gallery image could be promoted.');
-                const blob = await response.blob();
-                if (!chatCaptureIsCurrent(captured)) throw new Error('The chat changed before the Gallery image could be promoted.');
-                return getBase64Async(blob);
-            },
-            saveBase64: (data, folder, filename, extension) => saveBase64AsFile(data, folder, filename, extension),
-            saveLibrary: async (library) => { settings.rp_library = library; await saveSettings(); },
-            verifyLibrary: (revision) => verifyPersistedExtensionLibrary({ expectedRevision: revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-            deleteAppearanceFile: (url) => deleteAppearanceAssetFile(url, fetch, getRequestHeaders),
-            persistOrphanCleanup: ({ library, url }) => persistOrphanCleanupRetry(library, url),
-            setLocalLibrary: (library) => { settings.rp_library = library; },
-            scheduleLibraryReconciliation: ({ operationId, revision }) => scheduleLibraryPromotionReconciliation(operationId, revision),
-            getChatCanon: () => chat_metadata[CHAT_CANON_KEY],
-            persistChat: ({ candidate, activeLookId }) => persistChatCanonChange({ captured, candidate, identityId: identity.id, activeLookId, mediaTarget: captured.mediaTarget }),
-            uuid: () => crypto.randomUUID(),
-            now: () => Date.now(),
-        },
-    });
-    if (!mediaTarget && activation.promoted?.look?.id && ['confirmed', 'alternate'].includes(activation.status)) {
-        const artifactId = galleryArtifactKey(item);
-        await persistVisibleCanonGalleryLink({ artifactId, identityId: identity.id, lookId: activation.promoted.look.id });
-    }
-    renderAppearanceList();
-    if (activation.status === 'confirmed' || activation.status === 'alternate') toastr.success(activation.message, 'Context Image Generation');
-    else if (activation.status === 'confirmed-absent') toastr.warning(activation.message, 'Context Image Generation');
-    else toastr.info(activation.message, 'Context Image Generation');
-    return { activation, identityId: identity.id, lookId: activation.promoted?.look?.id || null };
-}
-
-function renderChatAppearanceSources() {
-    const list = $('#cig_chat_appearance_sources_list');
-    if (!list.length) return;
-    list.empty();
-    const castHost = $('#cig_chat_cast_corrections');
-    const identities = getAppearanceIdentityChoices().filter((identity) => ['character', 'user', 'npc'].includes(identity.kind));
-    const canon = migrateChatCanon(chat_metadata?.[CHAT_CANON_KEY]);
-    if (!identities.length) {
-        $('<p>').text('No current character or persona identity is available.').appendTo(list);
-        castHost.html(renderCastCorrectionControls({ identities: [], overrides: chatCastPreferences() }));
-        $('#cig_reference_readiness').empty().prop('hidden', true);
-        return;
-    }
-    const currentPersonaId = `user:${user_avatar || 'display'}`;
-    const pinnedPersona = Object.values(canon.identityPins || {}).find((entry) => entry?.role === 'persona');
-    if (pinnedPersona && pinnedPersona.identityId !== currentPersonaId && !identities.some((identity) => identity.id === currentPersonaId)) {
-        identities.push({ id: currentPersonaId, kind: 'user', label: name1 || 'User', hostKey: user_avatar || 'display', durable: true });
-    }
-    for (const identity of identities) {
-        const source = getChatAppearanceSource(canon, identity.id, identity.kind === 'user' ? 'persona' : identity.kind);
-        const truth = continuityTruths([identity])[0];
-        const selected = source?.sourceType || truth?.sourcePreference || 'auto';
-        const row = $('<div class="cig_chat_appearance_row"></div>').attr('data-identity-id', identity.id);
-        const controlId = `cig_chat_source_${identity.id.replace(/[^A-Za-z0-9_-]/g, '_')}`;
-        const label = $('<label>').attr('for', controlId).text(identity.label || identity.id);
-        const pin = Object.values(canon.identityPins || {}).find((entry) => entry?.role === (identity.kind === 'user' ? 'persona' : identity.kind)) || getChatIdentityPin(canon, identity.id, identity.kind === 'user' ? 'persona' : identity.kind);
-        $('<small>').text(`${truth?.sourceType === 'none' ? 'Not ready' : `${truth?.sourceType || 'auto'} ready`}${pin?.identityId === identity.id ? ' · Pinned in this chat.' : ' · Follows this chat identity.'}`).appendTo(label);
-        const select = $('<select class="cig-setting cig_chat_appearance_select"></select>').attr({ id: controlId, 'aria-label': `Appearance source for ${identity.label || identity.id}`, 'data-cig-chat-appearance-source': identity.id });
-        for (const option of [['auto', 'Auto (recommended)'], ['avatar', 'Avatar'], ['description', 'Description']]) $('<option>').val(option[0]).text(option[1]).prop('selected', selected === option[0]).appendTo(select);
-        row.append(label, select);
-        if (pin?.identityId === identity.id) $('<button type="button" class="menu_button cig_chat_appearance_pin">Unpin</button>').attr({ 'data-cig-chat-appearance-pin': identity.id, 'data-cig-chat-appearance-pin-action': 'unpin', 'aria-label': `Unpin ${identity.label || identity.id} for this chat` }).appendTo(row);
-        else if (pin && pin.role === (identity.kind === 'user' ? 'persona' : identity.kind)) $('<button type="button" class="menu_button cig_chat_appearance_pin">Replace pinned identity</button>').attr({ 'data-cig-chat-appearance-pin': identity.id, 'data-cig-chat-appearance-pin-action': 'pin', 'aria-label': `Replace pinned identity with ${identity.label || identity.id}` }).appendTo(row);
-        else $('<button type="button" class="menu_button cig_chat_appearance_pin">Pin this identity</button>').attr({ 'data-cig-chat-appearance-pin': identity.id, 'data-cig-chat-appearance-pin-action': 'pin', 'aria-label': `Pin ${identity.label || identity.id} for this chat` }).appendTo(row);
-        list.append(row);
-    }
-    const currentSettings = extension_settings[extensionName] || {};
-    const truths = continuityTruths(identities);
-    const context = getContext();
-    const activeCharacter = context.characters?.[context.characterId] || null;
-    const group = context.groups?.find((entry) => String(entry.id) === String(context.groupId));
-    const avatarReferences = currentSettings.use_avatars === true
-        ? resolveHostAvatarIdentityReferences({
-            identities,
-            activeCharacterAvatar: activeCharacter?.avatar,
-            personaAvatar: user_avatar,
-            groupCharacterAvatars: group?.members || [],
-            sourcePreferences: appearanceSourcePreferences(),
-        })
-        : [];
-    const candidates = buildContinuityReferenceCandidates({
-        identities,
-        truths,
-        remembered: canon.references || [],
-        avatarReferences,
-        includeDescriptions: currentSettings.include_descriptions === true,
-    });
-    const capability = getSelectedReferenceCapability(currentSettings);
-    const staged = pendingStoryMemoryContinuation
-        && String(pendingStoryMemoryContinuation.chatId || '') === String(context.chatId || '')
-        && chatLifecycleEpoch.isCurrent(pendingStoryMemoryContinuation.epoch)
-        ? { artifactId: pendingStoryMemoryContinuation.artifactId, title: 'Selected Story Memory scene' }
-        : null;
-    const readiness = projectReferenceReadiness({
-        identities,
-        truths,
-        candidates,
-        modelMax: capability?.maxCount,
-        stagedPreviousImage: staged,
-        previousImageEnabled: currentSettings.use_previous_image === true,
-        allowAvatars: currentSettings.use_avatars === true,
-        allowDescriptions: currentSettings.include_descriptions === true,
-        sourcePreferences: appearanceSourcePreferences(),
-    });
-    $('#cig_reference_readiness').html(renderReferenceReadiness(readiness)).prop('hidden', !readiness);
-    castHost.html(renderCastCorrectionControls({ identities, overrides: chatCastPreferences() }));
-}
-
-function renderExtraStoryTools() {
-    const extras = extraStoryTools();
-    $('#cig_extra_story_tools_enabled').prop('checked', extras.enabled);
-    $('#cig_extra_story_tools_options').prop('hidden', !extras.enabled);
-    for (const [id, key] of [['cig_extra_story_memory', 'storyMemory'], ['cig_extra_appearance_memory', 'appearanceMemory'], ['cig_extra_cinematic', 'cinematic'], ['cig_extra_iteration', 'iteration'], ['cig_extra_gallery', 'gallery']]) {
-        $(`#${id}`).prop('checked', extras[key] === true);
-    }
-    $('#cig_story_memory').prop('hidden', !extraStoryToolEnabled('storyMemory'));
-    $('#cig_appearances').prop('hidden', !extraStoryToolEnabled('appearanceMemory'));
-    $('#cig_gallery').prop('hidden', !extraStoryToolEnabled('gallery') && !hasRecoveryImages());
-    $('#cig_extra_story_tools_status').text(extras.enabled ? 'Choose the individual tools you want below.' : 'Extra story tools are off. The wand, visual style, and current chat characters remain available.');
-}
-
-async function setExtraStoryTools(patch = {}) {
-    const current = extraStoryTools();
-    const next = normalizeExtraStoryTools({ ...current, ...patch });
-    extension_settings[extensionName].extra_story_tools = next;
-    saveSettingsDebounced();
-    renderExtraStoryTools();
-    if (extraStoryToolEnabled('storyMemory')) await storyMemoryLifecycle.enable();
-    else {
-        await storyMemoryLifecycle.disable();
-    }
-    if (extraStoryToolEnabled('cinematic')) await cinematicLifecycle.enable();
-    else await cinematicLifecycle.disable();
-    if (!extraStoryToolEnabled('appearanceMemory')) renderAppearanceList();
-    if (!extraStoryToolEnabled('gallery')) galleryRenderState.markDirty();
-    if (extraStoryToolEnabled('gallery')) galleryRenderState.refresh({ force: true });
-    if (extraStoryToolEnabled('appearanceMemory')) renderAppearanceList();
-    if (extraStoryToolEnabled('cinematic')) renderCinematicSuggestion();
-    if (extraStoryToolEnabled('storyMemory')) refreshStoryMemorySurface();
-}
-
-function renderAppearanceList(lifecycleView = null) {
-    const visible = extraStoryToolEnabled('appearanceMemory');
-    $('#cig_appearances').prop('hidden', !visible);
-    if (!visible) return;
-    const settings = extension_settings[extensionName] || {};
-    const currentChatIdForAppearance = String(lifecycleView?.chatId ?? getContext().chatId ?? '');
-    const hasCurrentChatImage = (settings.gallery || []).some((item) => currentChatIdForAppearance && String(item?.chatId || '') === currentChatIdForAppearance);
-    $('#cig_appearance_remember_latest').prop('hidden', !hasCurrentChatImage);
-    const list = $('#cig_appearance_list').empty();
-    const empty = $('#cig_appearance_empty');
-    const library = migrateAppearanceLibrary(settings.rp_library);
-    const materialized = materializeAppearanceAssets(library, settings.gallery || []);
-    const available = new Set(Object.keys(materialized.assets));
-    const currentChatId = lifecycleView?.chatId ?? getContext().chatId;
-    const chatState = lifecycleView && Object.hasOwn(lifecycleView, 'chatState')
-        ? lifecycleView.chatState
-        : chat_metadata[CHAT_CANON_KEY];
-    const entries = listVisibleAppearanceEntries(library, { currentChatId });
-    const canon = migrateChatCanon(chatState);
-    empty.toggle(entries.length === 0);
-    for (const { identity, look } of entries) {
-        const binding = getChatBinding(canon, identity.id);
-        const effectiveLookId = binding?.activeLookId || identity.activeLookId;
-        const active = effectiveLookId === look.id;
-        const actionState = projectAppearanceLookActionState(library, look.id, available.has(look.assetId));
-        const isAvailable = actionState.available;
-        const row = $('<div class="cig_appearance_item" role="listitem"></div>')
-            .attr('data-identity-id', identity.id)
-            .attr('data-look-id', look.id);
-        const text = $('<div class="cig_appearance_item_text"></div>');
-        $('<span>').text(`${identity.label}: ${look.label}`).appendTo(text);
-        if (active) {
-            $('<small class="cig_appearance_active">Active in this chat</small>').appendTo(text);
-            if (binding?.isLocked) $('<small class="cig_appearance_locked">Locked for this chat</small>').appendTo(text);
-        }
-        if (!isAvailable) $('<small>').text(actionState.deleting ? 'Saved look deletion in progress' : 'Saved look unavailable').appendTo(text);
-        if (!active && isAvailable) {
-            const useLabel = `Use ${look.label} for ${identity.label}`;
-            $('<button type="button" class="menu_button cig_appearance_use" title="Use this appearance" aria-label="Use this appearance">')
-                .text('Use in this chat')
-                .attr({ title: useLabel, 'aria-label': useLabel })
-                .appendTo(row);
-        } else if (active && isAvailable) {
-            const lockLabel = binding?.isLocked ? 'Unlock' : 'Lock for this chat';
-            $('<button type="button" class="menu_button cig_appearance_lock">')
-                .text(lockLabel)
-                .attr({ 'aria-pressed': binding?.isLocked ? 'true' : 'false', 'aria-label': lockLabel })
-                .appendTo(row);
-            if (binding) {
-                $('<button type="button" class="menu_button cig_appearance_stop">')
-                    .text('Stop using in this chat')
-                    .attr({ title: `Stop using ${look.label} in this chat`, 'aria-label': `Stop using ${look.label} in this chat` })
-                    .appendTo(row);
-            }
-        }
-        if (isAvailable) {
-            const deleteLabel = `Delete ${look.label} everywhere for ${identity.label}`;
-            $('<button type="button" class="menu_button cig_appearance_delete_everywhere">')
-                .text('Delete saved look everywhere…')
-                .attr({ title: deleteLabel, 'aria-label': deleteLabel })
-                .appendTo(row);
-        }
-        row.prepend(text);
-        list.append(row);
-    }
-}
-
-// Keep a selection across message-menu clicks, which can collapse the native
-// browser selection before the wand's click handler gets to read it.
-let pendingWandSelection = null;
-
 function preserveWandSelection(event) {
     const element = event.target?.closest?.('.mes');
     if (!element || event.target.closest('.mes_text')) {
@@ -3469,7 +2029,7 @@ async function cigMessageButton($icon, { captureSelection = true, generationInpu
         return;
     }
 
-    const charName = context.name2 || 'Character';
+    const charName = (!message.is_user && message.name) || context.name2 || 'Character';
     const userName = name1 || 'User';
     const sender = message.is_user ? `{{user}} (${userName})` : `{{char}} (${charName})`;
     const capturedInput = generationInput || captureWandGenerationInput({
@@ -3489,7 +2049,6 @@ async function cigMessageButton($icon, { captureSelection = true, generationInpu
     }
     pendingWandSelection = null;
     const attachmentLifecycleEpoch = chatLifecycleEpoch.capture();
-    const stagedContinuationAtStart = pendingStoryMemoryContinuation ? cloneSnapshot(pendingStoryMemoryContinuation) : null;
 
     setBusyState($icon, true, { busyClass: 'cig_busy', busyTitle: 'Generating image…' });
     $icon.removeClass('fa-wand-magic-sparkles').addClass('fa-spinner fa-spin');
@@ -3503,15 +2062,6 @@ async function cigMessageButton($icon, { captureSelection = true, generationInpu
             target: capturedInput.target,
             lifecycleEpoch: attachmentLifecycleEpoch,
         });
-        if (attached === true && stagedContinuationAtStart
-            && pendingStoryMemoryContinuation?.chatId === stagedContinuationAtStart.chatId
-            && pendingStoryMemoryContinuation?.epoch === stagedContinuationAtStart.epoch
-            && pendingStoryMemoryContinuation?.artifactId === stagedContinuationAtStart.artifactId
-            && pendingStoryMemoryContinuation?.stageToken === stagedContinuationAtStart.stageToken
-            && String(getContext().chatId || '') === String(stagedContinuationAtStart.chatId || '')
-            && chatLifecycleEpoch.isCurrent(attachmentLifecycleEpoch)) {
-            pendingStoryMemoryContinuation = null;
-        }
     } catch (error) {
         showGenerationError(error);
     } finally {
@@ -3571,9 +2121,8 @@ function createMessageDeliveryDependencies(request, recoveryId) {
                 source: MEDIA_SOURCE.GENERATED,
                 cig_owner: extensionName,
                 ...(recoveryId ? { cig_artifact_id: recoveryId } : {}),
-                ...(result.__cigContinuitySnapshot ? { cig_continuity_snapshot: cloneSnapshot(result.__cigContinuitySnapshot) } : {}),
+                ...(result.__cigGenerationRecord ? { cig_generation_record: { ...cloneSnapshot(result.__cigGenerationRecord), artifactId: recoveryId || '', result: 'attached' } } : {}),
                 ...(result.__cigSceneMetadata ? { cig_scene_inspection: cloneSnapshot(result.__cigSceneMetadata) } : {}),
-                ...(Array.isArray(result.__cigStoryMemoryFacts) && result.__cigStoryMemoryFacts.length ? { cig_story_memory_facts: cloneSnapshot(result.__cigStoryMemoryFacts) } : {}),
             });
             currentMessage.extra.media_index = currentMessage.extra.media.length - 1;
             currentMessage.extra.inline_image = true;
@@ -3747,7 +2296,10 @@ const slashGenerationDelivery = createPreviewGalleryDeliveryAdapter({
     addToGallery: async (artifact, plan) => {
         const imageDataUrl = `data:${artifact.mimeType};base64,${artifact.imageData}`;
         const id = artifact.__cigRecoveryId;
-        if (id) await persistPendingToGallery(id);
+        if (id) {
+            if (!pendingGenerationRecords.has(id)) pendingGenerationRecords.set(id, createGenerationRecord(plan, artifact, id));
+            await persistPendingToGallery(id);
+        }
         else await addToGallery(artifact.imageData, plan.prompt.sourceMessage, null, null, { mimeType: artifact.mimeType });
         return { url: imageDataUrl };
     },
@@ -3812,24 +2364,43 @@ function injectAllMessageButtons() {
 }
 
 function guardPendingGalleryChanges() {
+    if (uncertainGalleryMutation) { toastr.info('Restore the unconfirmed Gallery history before removing more images.', 'Context Image Generation'); return true; }
     if (!pendingArtifacts.hasRetained()) return false;
     toastr.info('Save or discard the unsaved images before deleting Gallery history.', 'Context Image Generation');
     return true;
 }
 
 async function clearGallery() {
-    if (guardPendingGalleryChanges()) return;
-    const settings = extension_settings[extensionName];
-    if (!await confirmDestructiveAction('Clear Gallery history? Remembered appearances will remain saved.', 'Clear Gallery')) return;
-    if (guardPendingGalleryChanges()) return;
-    const result = await enqueueGalleryWrite(() => guardPendingGalleryChanges()
-        ? { status: 'blocked', message: 'Unsaved images must be saved or discarded first.' }
-        : runClearGalleryPreservingLooks({ gallery: settings.gallery || [], io: appearanceMigrationIo() }));
-    if (result.status !== 'confirmed') {
-        toastr.info(result.message, 'Context Image Generation');
-        return;
-    }
-    toastr.success(result.message, 'Context Image Generation');
+    if (guardPendingGalleryChanges() || !await confirmDestructiveAction('Clear Gallery history? Historical references and saved files are preserved.', 'Clear Gallery')) return;
+    await mutateGalleryHistory('clear');
+}
+
+async function readGallerySettings() {
+    const read = await readHostArtifactJson({ endpoint: '/api/settings/get', body: {}, getHeaders: getRequestHeaders });
+    if (read.status !== 'confirmed') return null;
+    const payload = read.payload;
+    const host = typeof payload?.settings === 'string' ? JSON.parse(payload.settings) : payload?.settings || payload;
+    return host?.extension_settings?.[extensionName] || null;
+}
+
+async function mutateGalleryHistory(kind, targetItem) {
+    return enqueueGalleryWrite(async () => {
+        if (guardPendingGalleryChanges()) return;
+        const settings = extension_settings[extensionName];
+        const staged = stageGalleryMutation({ settings, kind, targetItem });
+        if (kind === 'delete' && !staged.removed.length) { toastr.info('This image changed or was already removed. Gallery history was kept.', 'Context Image Generation'); return; }
+        const result = await persistGalleryMutation({ settings, staged,
+            saveSettings: async candidate => { Object.assign(settings, candidate); await saveSettings(); },
+            readSettings: readGallerySettings,
+        });
+        galleryRenderState.markDirty(); galleryRenderState.refresh();
+        if (result.status !== 'confirmed') {
+            uncertainGalleryMutation = result; $('#cig_gallery_restore').prop('hidden', false);
+            toastr.info('Gallery save could not be confirmed. Restore the previous history before leaving this session.', 'Context Image Generation');
+        }
+        else toastr.success(kind === 'clear' ? 'Gallery cleared.' : 'Image removed from Gallery.', 'Context Image Generation');
+        return result;
+    });
 }
 
 function removeRetiredMessageSurfaces() {
@@ -3888,123 +2459,12 @@ async function confirmDestructiveAction(message, confirmLabel) {
 
 async function deleteGalleryImage(index) {
     if (guardPendingGalleryChanges()) return;
-    const settings = extension_settings[extensionName];
-    const targetItem = settings.gallery[index];
-    if (!targetItem) return;
-    const targetArtifactId = galleryArtifactKey(targetItem);
-    const protectedIds = getProtectedGalleryArtifactIds(settings.rp_library);
-    const decision = applyGalleryImageDeletion({ gallery: settings.gallery, targetArtifactId, targetItem, protectedIds, confirmed: false });
-    if (decision.decision === 'protected') {
-        toastr.info('This image is remembered as an appearance. Remove that appearance first.', 'Context Image Generation');
-        return;
-    }
-    if (decision.decision !== 'cancelled' || !await confirmDestructiveAction('Delete this generated image? This cannot be undone.', 'Delete image')) return;
-    if (guardPendingGalleryChanges()) return;
-    const deleted = await enqueueGalleryWrite(async () => {
-        if (guardPendingGalleryChanges()) return false;
-        const currentProtectedIds = getProtectedGalleryArtifactIds(settings.rp_library);
-        const confirmed = applyGalleryImageDeletion({ gallery: settings.gallery, targetArtifactId, targetItem, protectedIds: currentProtectedIds, confirmed: true });
-        if (confirmed.decision !== 'deleted') return false;
-        settings.gallery = confirmed.gallery;
-        await saveSettings();
-        return true;
-    });
-    if (!deleted) return;
-    removeGalleryTile(index);
-    renderAppearanceList();
+    const item = extension_settings[extensionName]?.gallery?.[index];
+    if (!item || !await confirmDestructiveAction('Remove this image from Gallery? Saved files and historical references are preserved.', 'Remove image')) return;
+    await mutateGalleryHistory('delete', item);
 }
 
-async function useAppearanceLook(identityId, lookId, mediaTarget = null) {
-    const settings = extension_settings[extensionName];
-    const identity = migrateAppearanceLibrary(settings.rp_library).identities[identityId];
-    const look = identity?.looks.find((entry) => entry.id === lookId);
-    const materialized = materializeAppearanceAssets(settings.rp_library, settings.gallery || []);
-    if (!look || !projectAppearanceLookActionState(settings.rp_library, lookId, !!materialized.assets[look.assetId]).available) {
-        toastr.info('Saved look unavailable.', 'Context Image Generation');
-        return;
-    }
-    const canon = migrateChatCanon(chat_metadata[CHAT_CANON_KEY]);
-    const captured = { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture(), fingerprint: chatCanonRevisionFingerprint(canon, identityId), ...(mediaTarget ? { mediaTarget } : {}) };
-    const current = getChatBinding(canon, identityId);
-    let confirmed = false;
-    if (current?.isLocked && current.activeLookId !== lookId) {
-        confirmed = await confirmDestructiveAction('Replace the locked look for this chat?', 'Use in this chat');
-        if (!confirmed) return;
-    }
-    const action = await appearanceFeatureController().use({
-        captured, identityId, activeLookId: look.id, baselineFingerprint: captured.fingerprint, mediaTarget,
-        buildCandidate: () => {
-            const selected = selectLookForChat(canon, identityId, { activeLookId: look.id, expectedAssetId: look.assetId, selectedAt: Date.now(), confirmed, expectedLookId: current?.activeLookId });
-            return selected.status === 'selected' ? { ...selected.state, revision: `chat-canon:${crypto.randomUUID()}` } : null;
-        },
-    });
-    if (action.status === 'confirmed') {
-        renderAppearanceList();
-        toastr.success(action.message, 'Context Image Generation');
-    } else toastr.info(action.message, 'Context Image Generation');
-}
-
-async function toggleAppearanceLookLock(identityId, lookId, mediaTarget = null) {
-    const settings = extension_settings[extensionName];
-    const identity = migrateAppearanceLibrary(settings.rp_library).identities[identityId];
-    const look = identity?.looks.find((entry) => entry.id === lookId);
-    const materialized = materializeAppearanceAssets(settings.rp_library, settings.gallery || []);
-    if (!look || !projectAppearanceLookActionState(settings.rp_library, lookId, !!materialized.assets[look.assetId]).available) {
-        toastr.info('Saved look unavailable.', 'Context Image Generation');
-        return;
-    }
-    const canon = migrateChatCanon(chat_metadata[CHAT_CANON_KEY]);
-    const captured = { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture(), fingerprint: chatCanonRevisionFingerprint(canon, identityId), ...(mediaTarget ? { mediaTarget } : {}) };
-    const binding = getChatBinding(canon, identityId);
-    const actionName = binding?.isLocked ? 'unlock' : 'lock';
-    const action = await appearanceFeatureController()[actionName]({
-        captured, identityId, activeLookId: look.id, baselineFingerprint: captured.fingerprint, mediaTarget,
-        buildCandidate: () => ({ ...(binding ? setChatLock(canon, identityId, !binding.isLocked) : setChatBinding(canon, identityId, { activeLookId: look.id, expectedAssetId: look.assetId, isLocked: true, selectedAt: Date.now() })), revision: `chat-canon:${crypto.randomUUID()}` }),
-    });
-    if (action.status === 'confirmed') {
-        renderAppearanceList();
-        toastr.success(action.message, 'Context Image Generation');
-    } else toastr.info(action.message, 'Context Image Generation');
-}
-
-async function stopAppearanceLook(identityId, lookId, mediaTarget = null) {
-    const settings = extension_settings[extensionName];
-    const identity = migrateAppearanceLibrary(settings.rp_library).identities[identityId];
-    const look = identity?.looks.find((entry) => entry.id === lookId);
-    const actionState = projectAppearanceLookActionState(settings.rp_library, lookId, !!look && !!materializeAppearanceAssets(settings.rp_library, settings.gallery || []).assets[look?.assetId]);
-    if (!actionState.available) {
-        toastr.info('Saved look unavailable.', 'Context Image Generation');
-        return;
-    }
-    const canon = migrateChatCanon(chat_metadata[CHAT_CANON_KEY]);
-    const captured = { chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture(), ...(mediaTarget ? { mediaTarget } : {}) };
-    const result = await runStopUsingInChat({
-        captured, identityId, canon,
-        io: {
-            isCurrent: chatCaptureIsCurrent,
-            persistChat: ({ candidate }) => persistChatCanonChange({ captured, candidate, identityId, activeLookId: null, mediaTarget }),
-            uuid: () => crypto.randomUUID(),
-        },
-    });
-    if (result.status === 'confirmed') {
-        renderAppearanceList();
-        toastr.success(result.message, 'Context Image Generation');
-    } else toastr.info(result.message, 'Context Image Generation');
-}
-
-function visibleCanonMediaTarget(messageId, mediaUrl) {
-    const message = getContext().chat?.[Number(messageId)];
-    const media = message?.extra?.media;
-    if (!Array.isArray(media)) return null;
-    const item = media.find((entry) => entry?.url === mediaUrl);
-    if (!item) return null;
-    return { messageId: Number(messageId), mediaUrl, artifactId: buildVisibleCanonMediaArtifactId({ messageId, media: item }) };
-}
-
-async function onCigMessageRendered(messageId) {
-    injectMessageButton(messageId);
-    if (extraStoryToolEnabled('cinematic')) await cinematicLifecycle.run(() => observeCinematicMessage(messageId));
-}
+async function onCigMessageRendered(messageId) { injectMessageButton(messageId); }
 
 jQuery(async () => {
     debugLog.info('extension-started');
@@ -4015,12 +2475,6 @@ jQuery(async () => {
         if (!response.ok) throw new Error(`Failed to load template: ${response.status}`);
         const settingsHtml = await response.text();
         $('#extensions_settings').append(settingsHtml);
-        if (!document.getElementById('cig_cast_settings_styles')) {
-            const castStyle = document.createElement('style');
-            castStyle.id = 'cig_cast_settings_styles';
-            castStyle.textContent = `${CAST_CORRECTION_SETTINGS_CSS}${REFERENCE_READINESS_CSS}${REFERENCE_RECEIPT_CSS}`;
-            document.head.appendChild(castStyle);
-        }
     } catch (error) {
         debugLog.error('settings-load-failed');
         toastr.error('Failed to load extension settings.', 'Context Image Generation');
@@ -4033,7 +2487,7 @@ jQuery(async () => {
 
     $('#cig_settings [data-cig-tab]').on('click', function () {
         const selectedTab = activateSettingsTab($(this).attr('data-cig-tab'));
-        if (selectedTab === 'images-cast') renderImagesCastSettings({ force: true });
+        if (selectedTab === 'images-cast') galleryRenderState.refresh();
         this.focus();
     }).on('keydown', function (event) {
         const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
@@ -4046,17 +2500,35 @@ jQuery(async () => {
                 : (currentIndex + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
         const nextTab = tabs.eq(nextIndex);
         const selectedTab = activateSettingsTab(nextTab.attr('data-cig-tab'));
-        if (selectedTab === 'images-cast') renderImagesCastSettings({ force: true });
+        if (selectedTab === 'images-cast') galleryRenderState.refresh();
         nextTab.trigger('focus');
     });
 
     $('#cig_settings > .inline-drawer > .inline-drawer-toggle').on('click', () => {
         setTimeout(async () => {
             const selectedTab = $('#cig_settings [data-cig-tab][aria-selected="true"]').attr('data-cig-tab');
-            if (selectedTab === 'images-cast') renderImagesCastSettings();
+            if (selectedTab === 'images-cast') galleryRenderState.refresh();
         }, 0);
     });
 
+    $('#cig_model').on('change', () => saveSettingsDebounced());
+    $('#cig_settings_done').on('click', () => { $('#cig_connection_editor').prop('hidden', true); document.querySelector('#cig_settings .inline-drawer-toggle')?.click(); document.querySelector('.cig_message_gen')?.focus(); });
+    $('#cig_clear_retired_key').on('click', () => {
+        const settings = extension_settings[extensionName];
+        extension_settings[extensionName] = clearLegacyProviderKey(settings, settings.provider);
+        saveSettingsDebounced(); toastr.info('The retired provider key was removed.', 'Context Image Generation');
+    });
+    $('#cig_convert_retired').on('click', () => {
+        const settings = extension_settings[extensionName];
+        const draft = convertLegacyProviderToCustom(settings.provider, createCustomConnectionId());
+        if (!draft.valid) return;
+        const store = getCustomConnectionStore(settings);
+        settings.custom_connections = upsertCustomConnection(store, draft.connection);
+        settings.custom_connection_editor_id = draft.connection.id;
+        customConnectionDraftId = draft.connection.id;
+        openConnectionEditor(draft.connection.id);
+        saveSettingsDebounced();
+    });
     $('#cig_provider').on('change', function () { useImageConnection($(this).val()); });
     $('#cig_setup_fix').on('click', function () {
         const state = $(this).attr('data-readiness');
@@ -4084,6 +2556,7 @@ jQuery(async () => {
         renderSetupReadiness(settings);
         renderCustomConnectionEditor();
         saveSettingsDebounced();
+        void fetchManagedProviderModels({ automatic: true });
     });
 
     $('#cig_provider_api_key').on('input', () => $('#cig_connection_editing_status').text('Unsaved key. Save key to apply it.'));
@@ -4131,8 +2604,10 @@ jQuery(async () => {
     modelSelectorController.bind({
         onRefresh: fetchManagedProviderModels,
     });
+    $('#cig_model').on('focus', () => { void fetchManagedProviderModels({ automatic: true }); });
+    $('#cig_aspect_ratio, #cig_image_size, #cig_thinking_level, #cig_use_google_search').on('change', () => { queueMicrotask(() => { rememberModelPreferences(extension_settings[extensionName]); saveSettingsDebounced(); }); });
     $('#cig_model_method').on('change', function () { try { saveSelectedModelMethod($(this).val()); } catch (error) { showGenerationError(error, 'Save model method'); } });
-    $('#cig_show_all_models').on('change', updateModelDropdown);
+    $('#cig_show_all_models').on('change', function () { extension_settings[extensionName].show_all_models = this.checked; updateModelDropdown(); saveSettingsDebounced(); });
     $('#cig_model_search').off('input').on('input', updateModelDropdown);
     $('#cig_add_model').on('click', () => { try { saveManagedModel(); } catch (error) { showGenerationError(error, 'Save model'); } });
 
@@ -4159,63 +2634,18 @@ jQuery(async () => {
 
     $('#cig_use_avatars').on('change', function () {
         extension_settings[extensionName].use_avatars = $(this).prop('checked');
-        renderChatAppearanceSources();
         saveSettingsDebounced();
     });
 
     $('#cig_include_descriptions').on('change', function () {
         extension_settings[extensionName].include_descriptions = $(this).prop('checked');
-        renderChatAppearanceSources();
         saveSettingsDebounced();
     });
 
     $('#cig_use_previous_image').on('change', function () {
         extension_settings[extensionName].use_previous_image = $(this).prop('checked');
         extension_settings[extensionName].previous_image_opt_in_version = 1;
-        if (!extension_settings[extensionName].use_previous_image) {
-            // A staged Story Memory continuation is a reference candidate, so
-            // turning the opt-in off must remove it from the next wand plan
-            // immediately. Persisted Story Memory history remains untouched.
-            pendingStoryMemoryContinuation = null;
-        }
-        renderChatAppearanceSources();
         saveSettingsDebounced();
-    });
-
-    $('#cig_extra_story_tools_enabled').on('change', async function () {
-        await setExtraStoryTools({ enabled: $(this).prop('checked') });
-    });
-    const extraToolControls = {
-        '#cig_extra_story_memory': 'storyMemory',
-        '#cig_extra_appearance_memory': 'appearanceMemory',
-        '#cig_extra_cinematic': 'cinematic',
-        '#cig_extra_iteration': 'iteration',
-        '#cig_extra_gallery': 'gallery',
-    };
-    for (const [selector, key] of Object.entries(extraToolControls)) {
-        $(selector).on('change', async function () { await setExtraStoryTools({ [key]: $(this).prop('checked') }); });
-    }
-    $('#cig_extra_story_tools_disable_all').on('click', async function () {
-        await setExtraStoryTools({ enabled: false });
-    });
-
-    $(document).on('change', '[data-cig-chat-appearance-source]', function (e) {
-        e.preventDefault();
-        try { chooseAppearanceSource($(this).attr('data-cig-chat-appearance-source'), String($(this).val() || 'auto')); }
-        catch (error) { showGenerationError(error, 'Update chat appearance source'); }
-    });
-
-    $(document).on('change', '[data-cig-chat-cast-action]', function (e) {
-        e.preventDefault();
-        try {
-            chooseChatCastOverride($(this).attr('data-cig-chat-cast-action'), String($(this).val() || 'auto'));
-        } catch (error) { showGenerationError(error, 'Update current chat cast'); }
-    });
-
-    $(document).on('click', '[data-cig-chat-appearance-pin]', function (e) {
-        e.preventDefault();
-        try { chooseIdentityPin($(this).attr('data-cig-chat-appearance-pin'), $(this).attr('data-cig-chat-appearance-pin-action') || 'pin'); }
-        catch (error) { showGenerationError(error, 'Update pinned identity'); }
     });
 
     $('#cig_retry_pending_scene_state').on('click', async () => { const result = await resumePendingSceneState({ reset: true }); toastr.info(result.scheduled ? 'Pending chat save retry scheduled.' : 'No safely identifiable pending saves in this chat. Older pending data is kept.', 'Context Image Generation'); });
@@ -4228,106 +2658,27 @@ jQuery(async () => {
     });
 
     $('#cig_clear_gallery').on('click', clearGallery);
+    $('#cig_gallery_restore').on('click', () => { void enqueueGalleryWrite(async () => {
+        const pending = uncertainGalleryMutation; if (!pending) return;
+        const settings = extension_settings[extensionName];
+        const staged = stageGalleryRestoration({ settings, original: pending.original });
+        const restored = await persistGalleryMutation({ settings, staged,
+            saveSettings: async candidate => { Object.assign(settings, candidate); await saveSettings(); },
+            readSettings: readGallerySettings,
+        });
+        if (restored.status === 'confirmed') { uncertainGalleryMutation = null; $('#cig_gallery_restore').prop('hidden', true); }
+        galleryRenderState.markDirty(); galleryRenderState.refresh();
+    }); });
 
     $(document).on('click', '.cig_gallery_preview', function () {
         const index = $(this).data('index');
         viewGalleryImage(index);
     });
 
-    $(document).on('click', '.cig_gallery_remember', async function (e) {
-        e.stopPropagation();
-        const index = $(this).data('index');
-        try {
-            await rememberGalleryAppearance(index);
-        } catch (error) {
-            showGenerationError(error, 'Remember appearance');
-        }
-    });
-
-    $('#cig_appearance_remember_latest').on('click', async function () {
-        const gallery = extension_settings[extensionName]?.gallery || [];
-        const currentChatId = String(getContext().chatId || '');
-        const index = gallery.findIndex((item) => currentChatId && String(item?.chatId || '') === currentChatId);
-        if (index < 0) {
-            toastr.info('Generate an image first.', 'Context Image Generation');
-            return;
-        }
-        try { await rememberGalleryAppearance(index); }
-        catch (error) { showGenerationError(error, 'Remember latest generated image'); }
-    });
-
     $(document).on('click', '.cig_gallery_delete', async function (e) {
         e.stopPropagation();
         const index = $(this).data('index');
         await deleteGalleryImage(index);
-    });
-
-    $(document).on('click', '.cig_appearance_stop', async function (e) {
-        e.stopPropagation();
-        const row = $(this).closest('.cig_appearance_item');
-        await stopAppearanceLook(row.attr('data-identity-id'), row.attr('data-look-id'));
-    });
-
-    $(document).on('click', '.cig_appearance_delete_everywhere', async function (e) {
-        e.stopPropagation();
-        const row = $(this).closest('.cig_appearance_item');
-        const settings = extension_settings[extensionName];
-        const identityId = row.data('identity-id');
-        const lookId = row.data('look-id');
-        const identity = migrateAppearanceLibrary(settings.rp_library).identities[identityId];
-        const look = identity?.looks.find((entry) => entry.id === lookId);
-        const actionState = projectAppearanceLookActionState(settings.rp_library, lookId, !!look && !!materializeAppearanceAssets(settings.rp_library, settings.gallery || []).assets[look?.assetId]);
-        if (!actionState.available) { toastr.info('Saved look unavailable.', 'Context Image Generation'); return; }
-        const plan = planGlobalLookDeletion(settings.rp_library, lookId);
-        if (plan.decision === 'not-found') return;
-        const warning = 'Delete this saved look everywhere? Other chats may use it. Affected chats will fall back to their avatar or description. This cannot be undone.';
-        if (!await confirmDestructiveAction(warning, 'Delete saved look everywhere')) return;
-        const operationId = `deletion:${crypto.randomUUID()}`;
-        const result = await runGlobalLookDeletion({ lookId, operationId, io: {
-            runExclusive: (operation) => enqueueLibraryMutation(operation),
-            readLibrary: async () => readPersistedExtensionLibrary({ fetchImpl: fetch, getHeaders: getRequestHeaders }),
-            saveLibrary: async (library) => { settings.rp_library = library; await saveSettings(); },
-            verifyLibrary: (revision) => verifyPersistedExtensionLibrary({ expectedRevision: revision, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-            setLocalLibrary: (library) => { settings.rp_library = library; renderAppearanceList(); },
-            deleteFile: (url) => deleteAppearanceFile({ url, fetchImpl: fetch, getHeaders: getRequestHeaders }),
-            uuid: () => crypto.randomUUID(),
-        } });
-        if (result.status === 'confirmed') {
-            renderAppearanceList();
-            toastr.success(plan.sharedReferenceCount ? `Saved look deleted. ${plan.sharedReferenceCount} other saved look still uses the same file.` : result.message, 'Context Image Generation');
-        } else {
-            toastr.info(result.message || 'Saved look deletion will retry.', 'Context Image Generation');
-        }
-    });
-
-    $(document).on('click', '.cig_appearance_use', async function (e) {
-        e.stopPropagation();
-        const row = $(this).closest('.cig_appearance_item');
-        await useAppearanceLook(row.attr('data-identity-id'), row.attr('data-look-id'));
-    });
-
-    $(document).on('click', '.cig_appearance_lock', async function (e) {
-        e.stopPropagation();
-        const row = $(this).closest('.cig_appearance_item');
-        await toggleAppearanceLookLock(row.attr('data-identity-id'), row.attr('data-look-id'));
-    });
-
-    $(document).on('click', '.cig_cinematic_suggestion [data-cig-cinematic-action]', async function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        const action = $(this).attr('data-cig-cinematic-action');
-        const suggestionId = $(this).attr('data-cig-cinematic-id');
-        const input = $(this).closest('.cig_cinematic_suggestion').find('[data-cig-cinematic-adjust-input]').val();
-        setBusyState(this, true, { busyTitle: 'Updating cinematic suggestion…' });
-        try {
-            const result = await cinematicUiController?.action(action, input, suggestionId);
-            if (result?.status === 'failed' || result?.status === 'stale') toastr.info(result.reason || 'This suggestion is no longer current.', 'Context Image Generation');
-            else if (result?.status === 'dismissed') toastr.info('Cinematic suggestion dismissed.', 'Context Image Generation');
-        } catch (error) {
-            showGenerationError(error, 'Cinematic suggestion');
-        } finally {
-            setBusyState(this, false);
-        }
     });
 
     document.addEventListener('swiped-left', onCigImageGesture, true);
@@ -4338,12 +2689,10 @@ jQuery(async () => {
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
-        if (extraStoryToolEnabled('cinematic')) await cinematicLifecycle.run(() => { cinematicRuntime?.load({ chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() }); renderCinematicSuggestion(); });
-        if (extraStoryToolEnabled('storyMemory')) await storyMemoryLifecycle.run(() => refreshStoryMemorySurface());
         setTimeout(async () => {
             injectAllMessageButtons();
-            markImagesCastSettingsStale();
-            schedulePendingRecovery();
+            galleryRenderState.markDirty(); galleryRenderState.refresh();
+            void resumePendingSceneState();
         }, 100);
     });
 
@@ -4351,9 +2700,7 @@ jQuery(async () => {
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
-        if (extraStoryToolEnabled('cinematic')) await cinematicLifecycle.run(() => { cinematicRuntime?.load({ chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() }); renderCinematicSuggestion(); });
-        if (extraStoryToolEnabled('storyMemory')) await storyMemoryLifecycle.run(() => refreshStoryMemorySurface());
-        setTimeout(async () => { injectAllMessageButtons(); markImagesCastSettingsStale(); }, 100);
+        setTimeout(async () => { injectAllMessageButtons(); galleryRenderState.markDirty(); galleryRenderState.refresh(); }, 100);
     });
 
     setTimeout(async () => {

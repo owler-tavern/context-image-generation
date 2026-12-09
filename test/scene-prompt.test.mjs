@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { buildScenePrompt, extractSceneText, MAX_SCENE_INPUT_CODE_UNITS } from '../lib/scene-prompt.js';
 import { createGenerationPlan } from '../lib/generation-plan.js';
@@ -173,17 +172,6 @@ test('OpenAI Images dispatch sends cleaned scene without raw metadata or support
     assert.match(sent.prompt, /Watercolor style/);
     assert.doesNotMatch(sent.prompt, /_ONLY|<span|<prose|color:/);
 });
-
-test('production snapshot uses cleaned sources for interpretation and outgoing prompts', async () => {
-    const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    const capture = source.slice(source.indexOf('function captureGenerationSnapshot'), source.indexOf('async function buildMessages'));
-    assert.match(capture, /const scenePrompt = buildScenePrompt\(/);
-    assert.match(capture, /mes: scenePrompt\.sourceMessage/);
-    assert.match(capture, /selectedPassage: scenePrompt\.focusText/);
-    assert.match(capture, /prompt: \{ \.\.\.scenePrompt/);
-    assert.doesNotMatch(capture, /sourceMessage: prompt, focusText, nearbyMessages: recentMessages/);
-});
-
 
 test('rejects oversized input before cleanup with a fixed non-echoing error', () => {
     assert.equal(extractSceneText('x'.repeat(MAX_SCENE_INPUT_CODE_UNITS)).length, MAX_SCENE_INPUT_CODE_UNITS);

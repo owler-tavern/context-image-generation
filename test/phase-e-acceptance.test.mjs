@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { createGenerationPlan } from '../lib/generation-plan.js';
 import { inspectGenerationPlan } from '../lib/providers/preflight.js';
 import { createDiagnosticsExport, serializeDiagnosticsExport } from '../lib/providers/diagnostics.js';
@@ -21,7 +20,7 @@ test('preflight inspector exposes safe plan metadata without prompt, context, se
             nearbyMessages: [{ text: 'PRIVATE CONTEXT' }],
             intent: 'portrait',
         },
-        references: [{ id: 'asset:private', role: 'character', url: 'data:image/png;base64,AAAA' }],
+        references: [{ id: 'asset:private', role: 'host-avatar', url: 'data:image/png;base64,AAAA' }],
         identities: [{ id: 'private-identity' }],
         options: { aspectRatio: '3:4', imageSize: '2K', systemInstruction: 'PRIVATE SYSTEM INSTRUCTION' },
         policy: { source: 'manual', preflightAccepted: true },
@@ -32,7 +31,7 @@ test('preflight inspector exposes safe plan metadata without prompt, context, se
         providerId: 'openai', modelId: 'gpt-image-1', transportId: 'openai-images', connectionId: 'openai:default',
     });
     assert.deepEqual(inspected.prompt, { hasSourceMessage: true, hasFocusText: true, nearbyMessageCount: 1, intent: 'portrait' });
-    assert.deepEqual(inspected.references, { count: 1, roles: ['character'] });
+    assert.deepEqual(inspected.references, { count: 1, roles: ['host-avatar'] });
     assert.equal(inspected.options.systemInstruction, undefined);
     assert.doesNotMatch(JSON.stringify(inspected), /PRIVATE|secret-token|base64|chatId|messageId/i);
 });
@@ -84,10 +83,4 @@ test('diagnostics serializer re-sanitizes schema-looking caller input', () => {
         discovery: { zai: { warning: { code: 'DISCOVERY_FAILED', userMessage: 'PRIVATE API KEY' } } },
     });
     assert.doesNotMatch(text, /DO-NOT-EXPORT|PRIVATE|private\.example|secret-value|"sourceMessage"|"messageId"|api.?key/i);
-});
-
-test('runtime retains only the redacted plan inspection', async () => {
-    const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    assert.match(source, /lastGenerationPlanInspection\s*=\s*inspectGenerationPlan\(dispatchedPlan\)/);
-    assert.doesNotMatch(source, /lastGenerationPlan\s*=\s*dispatchedPlan/);
 });

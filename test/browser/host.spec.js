@@ -83,7 +83,7 @@ test('provider failure is shown without an automatic paid retry', async ({ page,
   expect(await page.evaluate(() => [host.uploads.length, host.chatSaves, host.media.length])).toEqual([0,0,0]);
   await expect(page.locator('#cig_setup_issue')).toContainText('Image generation');
   await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('data-cig-status', 'issue');
-  await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('aria-label', /Setup issue/);
+  await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('aria-label', /Connection issue/);
   await expect(page.locator('#cig_settings_tab_preferences')).toHaveAttribute('aria-selected', 'true');
   expect(host.unexpected).toEqual([]);
   expect(host.errors.filter(error => !error.includes('503'))).toEqual([]);

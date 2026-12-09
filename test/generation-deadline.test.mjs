@@ -4,7 +4,6 @@ import { createGenerationPlan } from '../lib/generation-plan.js';
 import { createRunCoordinator } from '../lib/generation-coordinator.js';
 import { DEFAULT_TRANSPORTS, dispatchProviderRoute } from '../lib/providers/dispatch.js';
 import { getModelDefinition } from '../lib/providers/registry.js';
-import { createCapturedReferenceContributors, createReferenceContributorPipeline } from '../lib/scene-generation/reference-contributors.js';
 import { createSceneGenerationKernel } from '../lib/scene-generation/kernel.js';
 import { createDiagnosticsExport } from '../lib/providers/diagnostics.js';
 import { attachGeneratedImageSafely } from '../lib/rp-attachment.js';
@@ -48,19 +47,10 @@ function injectedPlan(id = 'injected-result') {
 test('generation remains active past the legacy deadline until the caller cancels it', async () => {
     const coordinator = createRunCoordinator({ generationDeadlineMs: 10 });
     let avatarSignal;
-    const contributors = createCapturedReferenceContributors({
-        resolveAvatarReferences: () => [{ id: 'host:character', role: 'host-avatar', assetId: 'asset:character' }],
-        materializeAvatarAssets: async (_input, _references, { signal }) => {
-            avatarSignal = signal;
-            await new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true }));
-            return {};
-        },
+    const pending = coordinator.enqueue(plan('avatar-no-deadline'), async (signal) => {
+        avatarSignal = signal;
+        await new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })), { once: true }));
     });
-    const pipeline = createReferenceContributorPipeline(contributors);
-    const pending = coordinator.enqueue(plan('avatar-no-deadline'), (signal, run) => pipeline.collect({
-        referencesEnabled: true,
-        avatar: { enabled: true },
-    }, {}, { signal, telemetry: run.telemetry }));
     const outcome = pending.then(
         (value) => ({ status: 'fulfilled', value }),
         (error) => ({ status: 'rejected', error }),
@@ -327,21 +317,6 @@ test('host proxy decoding emits one decode lifecycle for one returned image', as
     assert.deepEqual(events.filter(([stage]) => stage === 'decode'), [['decode', 'started'], ['decode', 'completed']]);
 });
 
-test('disabled avatar references produce no avatar telemetry or materialization attempt', async () => {
-    const events = [];
-    let materializations = 0;
-    const contributors = createCapturedReferenceContributors({
-        materializeAvatarAssets: async () => { materializations += 1; return {}; },
-    });
-    await createReferenceContributorPipeline(contributors).collect({
-        referencesEnabled: true,
-        avatar: { enabled: false },
-    }, {}, { telemetry: { record: (stage, status) => events.push([stage, status]) } });
-
-    assert.equal(materializations, 0);
-    assert.deepEqual(events.filter(([stage]) => stage === 'avatar'), []);
-});
-
 test('a committed saveChat completion persists Gallery without rollback after cancellation', async () => {
     const controller = new AbortController();
     const calls = [];
@@ -551,31 +526,8 @@ test('built-in and injected adapters cross one raw-result boundary before shared
         signal,
         transportContext: { requestOpenAiImages: async () => ({ b64_json: png, mimeType: 'image/png' }) },
     });
-    const zaiModel = getModelDefinition('zai', 'cogview-4-250304');
-    const zaiPlan = createGenerationPlan({
-        id: 'raw-boundary:zai',
-        invocation: 'settings',
-        resolved: {
-            connectionId: 'zai:default', providerId: 'zai', modelId: zaiModel.id,
-            transportId: 'zai-native', endpoint: 'https://api.z.ai/api/paas/v4/images/generations',
-            modelDefinition: zaiModel,
-        },
-        prompt: { sourceMessage: 'scene' },
-        policy: { preflightAccepted: true },
-    });
-    const nativeRaw = await DEFAULT_TRANSPORTS['zai-native'].generate({
-        plan: zaiPlan,
-        connection: { id: 'zai:default', providerId: 'zai' },
-        signal,
-        transportContext: {
-            apiKey: 'fixture-key',
-            fetchImpl: async () => new Response(JSON.stringify({ data: [{ b64_json: png }] }), { status: 200 }),
-        },
-    });
-
     assert.deepEqual(hostRaw, { b64_json: png, mimeType: 'image/png' });
     assert.deepEqual(openAiRaw, { b64_json: png, mimeType: 'image/png' });
-    assert.deepEqual(nativeRaw, { b64_json: png, mimeType: 'image/png' });
 
     const events = [];
     const decoded = await dispatchProviderRoute({

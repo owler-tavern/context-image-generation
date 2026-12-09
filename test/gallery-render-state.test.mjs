@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { canIncrementallyPrependGalleryItem, createGalleryRenderState, reindexGalleryTileActionTargets } from '../lib/gallery-render-state.js';
-import { trimGalleryToLimit } from '../lib/rp/appearance-library.js';
 
 test('hidden mutation stays dirty without rebuilding Gallery tiles', () => {
     let visible = false;
@@ -81,7 +80,7 @@ test('new Gallery item prepends only while visible and clean', () => {
 test('trimmed Gallery additions require a full refresh instead of leaving an evicted tile', () => {
     const previouslyRendered = Array.from({ length: 50 }, (_, index) => ({ id: `item:${index}` }));
     const inserted = { id: 'inserted' };
-    const trimmedGallery = trimGalleryToLimit([inserted, ...previouslyRendered], 50, {}).gallery;
+    const trimmedGallery = [inserted, ...previouslyRendered].slice(0, 50);
 
     assert.equal(trimmedGallery.length, 50);
     assert.equal(trimmedGallery.at(-1).id, 'item:48');

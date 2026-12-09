@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { PROVIDERS, requiresAdapterRoute, resolveProviderRoute } from '../lib/providers/registry.js';
 import { getModelFallback, projectProviderControls, projectProviderOptions, projectProviderUi } from '../lib/providers/ui-projection.js';
 
@@ -74,18 +73,6 @@ test('projects a fixture provider UI entirely from registry metadata', () => {
         delete PROVIDERS.fixture;    }
 });
 
-test('renders provider controls from the registry rather than static provider names', async () => {
-    const [index, settings] = await Promise.all([
-        readFile(new URL('../index.js', import.meta.url), 'utf8'),
-        readFile(new URL('../settings.html', import.meta.url), 'utf8'),
-    ]);
-
-    assert.match(index, /projectProviderOptions/);
-    assert.match(index, /renderProviderDropdown/);
-    assert.doesNotMatch(index, /const PROVIDER_MODELS/);
-    assert.doesNotMatch(settings, /<option value="(?:makersuite|linkapi|tokenreply|openrouter)">/);
-});
-
 test('keeps native SillyTavern providers out of adapter dispatch', () => {
     assert.equal(requiresAdapterRoute(resolveProviderRoute('makersuite', 'gemini-2.5-flash-image')), false);
     assert.equal(requiresAdapterRoute(resolveProviderRoute('openrouter', 'google/gemini-2.5-flash-image-preview')), false);
@@ -139,15 +126,7 @@ test('projects explicit credential ownership for host, extension, and unavailabl
     assert.equal(extension.mode, 'extension-key');
     assert.match(extension.setupHelp, /Enter the API key for LinkAPI\./);
 
-    const unavailable = projectProviderUi('fal', '').credential;
-    assert.deepEqual(unavailable, {
-        mode: 'unavailable',
-        label: 'Fal.ai (Future Server Adapter) unavailable',
-        placeholder: '',
-        setupHelp: '',
-        advancedHelp: 'Future server adapter: Fal requires a server proxy because browser clients cannot safely expose API keys.',
-    });
-    assert.doesNotMatch(JSON.stringify(unavailable), /Chat Completion Source/i);
+    assert.equal(projectProviderUi('fal', ''), undefined);
 });
 
 test('shows reference controls for LinkAPI Gemini routes with verified model caps', () => {
@@ -157,21 +136,11 @@ test('shows reference controls for LinkAPI Gemini routes with verified model cap
     assert.equal(projectProviderUi('openrouter', 'google/gemini-2.5-flash-image-preview').supportsReferenceImages, false);
 });
 
-test('keeps LinkAPI advanced recovery controls separate from generic model discovery', async () => {
-    const [index, settings] = await Promise.all([
-        readFile(new URL('../index.js', import.meta.url), 'utf8'),
-        readFile(new URL('../settings.html', import.meta.url), 'utf8'),
-    ]);
-
-    assert.doesNotMatch(index, /#cig_linkapi_container'\)\.toggle\(ui\.supportsModelDiscovery \|\| ui\.showsLegacyRecovery\)/);
-    assert.match(settings, /id="cig_provider_advanced_container"/);
-});
 
 test('projects discovery affordance and plain disabled reasons for every provider', () => {
-    const staticUi = projectProviderUi('makersuite', 'gemini-2.5-flash-image');
-    assert.equal(staticUi.modelDiscovery.kind, 'curated-static');
-    assert.equal(staticUi.modelDiscovery.refreshEnabled, false);
-    assert.match(staticUi.modelDiscovery.disabledReason, /curated/i);
+    const hostUi = projectProviderUi('makersuite', 'gemini-2.5-flash-image');
+    assert.equal(hostUi.modelDiscovery.kind, 'host');
+    assert.equal(hostUi.modelDiscovery.refreshEnabled, true);
 
     const discoverableUi = projectProviderUi('tokenreply', 'grok-imagine-image');
     assert.equal(discoverableUi.modelDiscovery.kind, 'openai-list');

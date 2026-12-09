@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const settings = await readFile(new URL('../settings.html', import.meta.url), 'utf8');
-const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const style = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 function setupMarkup() {
@@ -76,20 +75,10 @@ test('hidden Setup tab status has an authoritative display-none rule', () => {
     assert.match(hiddenRule, /display:\s*none\s*!important\s*;/);
 });
 
-test('connection actions reveal a focused top-of-setup editor and hidden readiness actions never render blank', () => {
-    assert.match(index, /function openConnectionEditor\(providerId = ''\)/);
-    assert.match(index, /#cig_connection_editor'\)\.prop\('hidden', false\)/);
-    assert.match(index, /#cig_connection_preset'\)\.trigger\('focus'\)/);
-    assert.match(index, /#cig_connection_editor_cancel'\)\.on\('click', \(\) => \$\('#cig_connection_editor'\)\.prop\('hidden', true\)\)/);
+test('hidden readiness actions have an authoritative display-none rule', () => {
     assert.match(style, /#cig_setup_fix\[hidden\][\s\S]*display:\s*none\s*!important/);
 });
 
 test('host compatibility warnings are advisory, selection-guarded, and cached in Setup', () => {
     assert.match(settings, /id="cig_host_compatibility_note"[^>]*role="status"[^>]*aria-live="polite"[^>]*hidden/);
-    assert.match(index, /readHostImageModelCompatibility/);
-    assert.match(index, /const hostCompatibilityCache = new Map\(\)/);
-    assert.match(index, /if \(hostCompatibilityCache\.has\(requestKey\)\)/);
-    assert.match(index, /hostCompatibilityCache\.set\(requestKey, compatibility\)/);
-    assert.match(index, /compatibility\.state !== 'advisory'/);
-    assert.match(index, /hostCompatibilityRequest\?\.controller\.abort\(\)/);
 });

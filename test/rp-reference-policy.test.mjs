@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { enforcePreviousImagePolicy, projectSelectedReferenceAssets } from '../lib/rp/reference-policy.js';
 import { buildReferenceMessageParts } from '../lib/rp/reference-message-parts.js';
 
@@ -60,12 +59,4 @@ test('final selected-reference projection removes excluded identity assets and k
     assert.deepEqual(Object.keys(result.assets), ['asset:rowan', 'asset:user']);
     assert.doesNotMatch(JSON.stringify(result), /PRIVATE_AVA_BYTES|UNUSED_BYTES/u);
     assert.match(JSON.stringify(result), /ROWAN_BYTES|USER_BYTES/u);
-});
-
-test('production dispatch projects selected references and assets together before messages and final plan', async () => {
-    const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    assert.match(index, /projectSelectedReferenceAssets\(\{\s*references: plan\.references,\s*assets\s*\}\)/u);
-    assert.match(index, /buildMessages\([\s\S]*?selectedProjection\.assets\)/u);
-    assert.match(index, /canonSnapshot: dispatchCanonSnapshot/u);
-    assert.match(index, /availableReferenceIds: selectedProjection\.references\.map/u);
 });

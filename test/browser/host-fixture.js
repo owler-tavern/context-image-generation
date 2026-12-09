@@ -27,16 +27,21 @@ const hostModules = {
   '/scripts/slash-commands/SlashCommandParser.js': `export const SlashCommandParser = { addCommandObject(command) { window.host.commands.push(command); } };`,
   '/scripts/slash-commands/SlashCommand.js': `export const SlashCommand = { fromProps: props => props };`,
   '/scripts/slash-commands/SlashCommandArgument.js': `export const ARGUMENT_TYPE = { STRING:'string' }; export const SlashCommandArgument = { fromProps: props => props };`,
-  '/scripts/popup.js': `export const POPUP_RESULT = {}; export const POPUP_TYPE = {}; export class Popup {}`,
+  '/scripts/popup.js': `export const POPUP_RESULT = { AFFIRMATIVE:1 }; export const POPUP_TYPE = { CONFIRM:1 }; export class Popup { constructor(message) { this.message=message; } async show() { (window.host.confirmations ||= []).push(this.message); return window.host.cancelConfirmation ? 0 : 1; } }`,
   '/scripts/group-chats.js': `export const saveGroupChat = async () => window.host.persistChat();`,
 };
 
 export async function installHost({ page, context, initialSettings = {}, providerHandler, personaAvatar = '' } = {}) {
   const errors = [], unexpected = [], providerCalls = [];
+  const fixtureCatalogUrls = new Set(['https://api.openai.com/v1/models','https://linkapi.ai/v1/models','https://api.tokenreply.com/v1/models']);
+  for (const connection of Object.values(initialSettings.custom_connections?.connections || {})) {
+    try { fixtureCatalogUrls.add(new URL(connection.modelsPath || '/v1/models', connection.baseUrl).href); } catch { /* Malformed fixture connections remain rejected by production validation. */ }
+  }
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await context.route('**/*', async route => {
     const url = new URL(route.request().url());
+    if (route.request().method() === 'GET' && fixtureCatalogUrls.has(url.href)) return route.fulfill({ headers:{ 'access-control-allow-origin':'*' }, json:{ data:[] } });
     if (url.origin !== 'http://cig.test') { unexpected.push(url.href); return route.abort(); }
     if (url.pathname === '/') return route.fulfill({ contentType:'text/html', body:`<!doctype html><link rel="stylesheet" href="${prefix}style.css"><style>.mes_button { display:inline-block; width:24px; height:24px }</style><div id="extensions_settings"></div><div class="mes" mesid="0"><div class="mes_text">A quiet forest with a silver river</div><div class="extraMesButtons"></div></div><script>
       window.host={settings:JSON.parse(localStorage.getItem('host-settings') || ${JSON.stringify(JSON.stringify({ "context-image-generation": initialSettings }))}),metadata:{},savedMetadata:{},events:{},commands:[],settingsSaves:0,chatSaves:0,uploads:[],media:[],notices:[],context:{chatId:'test-chat',chat:[{mes:'',is_user:false}],name2:'Character',characterId:0,characters:[{avatar:'fixture.png',name:'Character'}],groups:[]}};
@@ -49,6 +54,7 @@ export async function installHost({ page, context, initialSettings = {}, provide
       </script><script type="module" src="${prefix}index.js"></script>` });
     if (url.pathname === '/api/chats/get' || url.pathname === '/api/chats/group/get') { const body=route.request().postDataJSON(); return route.fulfill({json:await page.evaluate(body=>host.savedChats[body.file_name || body.id || body.chat_id] || [{chat_metadata:host.savedMetadata}],body)}); }
     if (url.pathname === '/api/settings/get') return route.fulfill({json:{extension_settings:await page.evaluate(()=>JSON.parse(localStorage.getItem('host-settings') || '{}'))}});
+    if (url.pathname === '/api/backends/chat-completions/status') return route.fulfill({ json:{ data:[] } });
     if (url.pathname === '/api/backends/chat-completions/generate') {
       providerCalls.push(route.request().postDataJSON());
       return providerHandler ? providerHandler(route, providerCalls) : route.fulfill({json:imageResponse});
@@ -71,5 +77,6 @@ export async function installHost({ page, context, initialSettings = {}, provide
     await page.goto('http://cig.test/');
     await expect(page.locator('#cig_settings')).toBeAttached();
     await expect(page.locator('.cig_message_gen')).toHaveCount(1);
+    await expect(page.locator('#cig_settings')).not.toHaveAttribute('data-cig-catalog-pending', 'true');
   } };
 }

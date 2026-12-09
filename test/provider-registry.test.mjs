@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { PROVIDERS, getModelDefinition, getNormalizedProviderDefinition, getProviderDefinition, getReferenceImageCapability, resolveAdapterId, resolveProviderRoute, resolveTransport } from '../lib/providers/registry.js';
 import { projectProviderUi } from '../lib/providers/ui-projection.js';
 
@@ -72,13 +71,9 @@ test('normalizes built-in LinkAPI models with verified route evidence', () => {
     }
 });
 
-test('normalizes Z.AI and ArliAI built-ins with their explicit native route evidence', () => {
-    const zai = getNormalizedProviderDefinition('zai');
-    const arliai = getNormalizedProviderDefinition('arliai');
-    assert.equal(zai.builtInModels.find((model) => model.id === 'glm-image').routeEvidence.state, 'verified');
-    assert.equal(zai.builtInModels.find((model) => model.id === 'glm-image').routeEvidence.protocol, 'zai-native');
-    assert.equal(arliai.builtInModels.find((model) => model.id === 'stable-diffusion-xl').routeEvidence.state, 'verified');
-    assert.equal(arliai.builtInModels.find((model) => model.id === 'stable-diffusion-xl').routeEvidence.protocol, 'arliai-native');
+test('retired Z.AI and ArliAI presets are not available as provider routes', () => {
+    assert.equal(getNormalizedProviderDefinition('zai'), undefined);
+    assert.equal(getNormalizedProviderDefinition('arliai'), undefined);
 });
 
 test('preserves Gemini reference caps through Google AI Studio and LinkAPI proxy routes', () => {
@@ -110,12 +105,7 @@ test('resolves a declarative OpenAI Images fixture without a provider-name branc
         delete PROVIDERS.fixture;
     }
 
-    const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    const start = index.indexOf('function captureGenerationSnapshot');
-    const end = index.indexOf('async function materializeSnapshotAssets', start);
-    const generation = index.slice(start, end);
-    assert.match(generation, /resolveProviderRoute\(providerId, modelId\)/u);
-    assert.doesNotMatch(generation, /providerId === 'tokenreply'|providerId === 'fixture'/u);
+
 });
 
 test('does not turn unlisted LinkAPI catalog IDs into curated models', () => {
