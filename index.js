@@ -78,7 +78,7 @@ import { loadExtensionSettings, persistExtensionSettings, providerSettingsEquiva
 import { resolveCustomModelRoute, customModelRouteRevision, connectionRevision, createCustomConnectionId, customCredentialRef, isCurrentCustomDiscoveryCompletion, migrateCustomConnections, nextCustomDiscoveryEvidence, projectCurrentCustomDiscoveryState, removeCustomConnectionFromSettings, selectCustomConnection, upsertCustomConnection, validateCustomConnection } from './lib/providers/custom-connections.js';
 import { activateImageConnection, rememberImageModel, projectSetupModels } from './lib/setup-connection-state.js';
 import { deriveSetupReadiness, formatSetupRuntimeIssue, normalizeSettingsTab, projectImageSizePreference, projectReferencePreferences, projectSetupTabStatus, resolveInitialSettingsTab } from './lib/settings-ui.js';
-import { createAccessibleDialogController } from './lib/gallery-dialog.js';
+import { createImageViewer } from './lib/ui/image-viewer.js';
 import { canIncrementallyPrependGalleryItem, createGalleryRenderState, reindexGalleryTileActionTargets } from './lib/gallery-render-state.js';
 import { handleImageArrowNavigation, handleImageGesture, scheduleImageArrowConfiguration } from './lib/rp/image-navigation.js';
 import { buildGenerationMessages, buildReferenceMessageParts, materializeHostAvatarReferenceAssets } from './lib/rp/reference-message-parts.js';
@@ -262,6 +262,7 @@ async function reviewCurrentMessage(id) {
 const pendingArtifacts = createPendingArtifactStore();
 const pendingGenerationRecords = new Map();
 pendingArtifacts.subscribe(() => { const ids = new Set(pendingArtifacts.list().map(item => item.id)); for (const id of pendingGenerationRecords.keys()) if (!ids.has(id)) pendingGenerationRecords.delete(id); });
+const imageViewer = createImageViewer({ read: (item, { signal }) => readHostImage(item.source, { kind: 'gallery', signal }) });
 const galleryImageDisposers = new WeakMap();
 const galleryImageViews = createHostImageViews({ read: (item, { signal }) => readHostImage(galleryImageSource(item), { kind: 'gallery', signal }) });
 const enqueueGalleryWrite = createPersistenceFence();
@@ -287,7 +288,7 @@ window.addEventListener('pagehide', event => { if (!event.persisted) { m4Dispose
 window.addEventListener('beforeunload', event => {
     if (pendingArtifacts.hasRetained()) { event.preventDefault(); event.returnValue = ''; }
 });
-window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); } });
+window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); imageViewer.dispose(); } });
 
 window.addEventListener('pagehide', event => { if (!event.persisted) { sceneStateRetries.dispose(); sceneRetryEntries.clear(); } });
 
@@ -2398,6 +2399,7 @@ function cigImageArrows(messageElement) {
 }
 
 function configureCigImageArrows(messageElement) {
+    configureCigViewerButton(messageElement);
     if (!imageNavigationContext(messageElement)) return;
     messageElement.find('.mes_img_swipe_left')
         .attr({ tabindex: '0', role: 'button', title: 'Previous image', 'aria-label': 'Previous image' })
@@ -2508,6 +2510,7 @@ function injectMessageButton(messageId) {
     const messageElement = $(`.mes[mesid="${messageId}"]`);
     if (messageElement.length === 0) return;
 
+    configureCigViewerButton(messageElement);
     const extraButtons = messageElement.find('.extraMesButtons');
     if (extraButtons.length > 0 && extraButtons.find('.cig_message_gen').length === 0) {
         const cigButton = $(`
@@ -2579,45 +2582,46 @@ function removeRetiredMessageSurfaces() {
     $('.cig_visible_canon, .cig_scene_inspection, .cig_continuity_shelf').remove();
 }
 
-function viewGalleryImage(index) {
-    const settings = extension_settings[extensionName];
-    const item = settings.gallery[index];
-    if (!item) return;
-    const opener = document.activeElement;
+function viewGalleryImage(index, opener = document.activeElement) {
+    const gallery = extension_settings[extensionName]?.gallery;
+    if (!Array.isArray(gallery) || !gallery[index]) return;
+    imageViewer.open({ items: gallery.map(item => ({ source: galleryImageSource(item), prompt: typeof item?.prompt === 'string' ? item.prompt : '' })), index, opener });
+}
 
-    const popup = $(`
-        <div class="cig_popup_overlay">
-            <div class="cig_popup" role="dialog" aria-modal="true" aria-labelledby="cig_popup_title">
-                <div class="cig_popup_header">
-                    <h2 id="cig_popup_title"></h2>
-                    <button type="button" class="cig_popup_close" aria-label="Close image preview"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-                </div>
-                <img />
-                <div class="cig_popup_prompt"></div>
-            </div>
-        </div>
-    `);
+function configureCigViewerButton(messageElement) {
+    const buttons = messageElement.find('.extraMesButtons');
+    const navigation = imageNavigationContext(messageElement);
+    if (!navigation) { buttons.find('.cig_view_image').remove(); return; }
+    if (buttons.length && !buttons.find('.cig_view_image').length) {
+        $('<button type="button" class="mes_button cig_view_image" title="View generated image" aria-label="View generated image"><i class="fa-solid fa-expand" aria-hidden="true"></i></button>').appendTo(buttons);
+    }
+}
 
-    // Set text/attributes via jQuery so the prompt is escaped, never injected.
-    popup.find('.cig_popup_header h2').text(`Image preview — ${new Date(item.timestamp).toLocaleString()}`);
-    popup.find('.cig_popup img').attr({ alt: item.prompt ? `Generated image: ${item.prompt}` : 'Generated image' });
-    popup.find('.cig_popup_prompt').text(item.prompt || '');
-    const controller = createAccessibleDialogController({
-        dialog: popup.find('.cig_popup')[0],
-        opener,
-        onDismiss: () => { galleryImageDisposers.get(popup.find('.cig_popup img')[0])?.(); popup.remove(); },
-    });
+function viewChatImage(messageElement, opener) {
+    const navigation = imageNavigationContext(messageElement);
+    if (!navigation) return false;
+    const items = [];
+    let index = -1;
+    for (const [messageId, message] of (navigation.context.chat || []).entries()) {
+        for (const [mediaIndex, media] of (Array.isArray(message?.extra?.media) ? message.extra.media : []).entries()) {
+            if (!isCigOwnedMedia(media)) continue;
+            if (messageId === navigation.messageId && mediaIndex === navigation.index) index = items.length;
+            items.push({ source: media.url, prompt: typeof media.cig_generation_record?.scene === 'string' ? media.cig_generation_record.scene : typeof media.title === 'string' ? media.title : '' });
+        }
+    }
+    if (index < 0) return false;
+    imageViewer.open({ items, index, opener });
+    return true;
+}
 
-    popup.on('click', '.cig_popup_close', function () {
-        controller.dismiss();
-    });
-    popup.on('click', '.cig_popup_overlay', function (e) {
-        if (e.target === this) controller.dismiss();
-    });
-
-    $('body').append(popup);
-    bindGalleryImage(popup.find('.cig_popup img')[0], item, { group: 'viewer', forceVisible: true });
-    controller.open();
+function onCigImageOpen(event) {
+    const image = event.target instanceof Element ? event.target.closest('.mes_img') : null;
+    if (!image || !image.closest('.mes_img_container, .mes_media_container')) return;
+    const messageElement = $(image).closest('.mes');
+    if (!imageNavigationContext(messageElement)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    viewChatImage(messageElement, messageElement.find('.cig_view_image')[0] || image);
 }
 
 async function confirmDestructiveAction(message, confirmLabel) {
@@ -2843,21 +2847,31 @@ jQuery(async () => {
     }); });
 
     $(document).on('click', '.cig_gallery_preview', function () {
-        const index = $(this).data('index');
-        viewGalleryImage(index);
+        const index = Number(this.getAttribute('data-index'));
+        viewGalleryImage(index, this);
     });
 
     $(document).on('click', '.cig_gallery_delete', async function (e) {
         e.stopPropagation();
-        const index = $(this).data('index');
+        const index = Number(this.getAttribute('data-index'));
         await deleteGalleryImage(index);
     });
 
+    $(document).on('click', '.cig_view_image', function (event) { event.preventDefault(); event.stopPropagation(); viewChatImage($(this).closest('.mes'), this); });
+    $('#cig_preview_image').attr({ tabindex: '0', role: 'button', 'aria-label': 'View generated image' }).on('click keydown', function (event) {
+        if (event.type === 'keydown' && event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        const index = (extension_settings[extensionName]?.gallery || []).findIndex(item => item?.url === this.getAttribute('src'));
+        if (index >= 0) viewGalleryImage(index, this);
+        else if (this.getAttribute('src')) imageViewer.open({ items: [{ source: this.getAttribute('src'), prompt: '' }], opener: this });
+    });
+    document.addEventListener('click', onCigImageOpen, true);
     document.addEventListener('swiped-left', onCigImageGesture, true);
     document.addEventListener('swiped-right', onCigImageGesture, true);
     document.addEventListener('click', onCigImageArrowClick, true);
 
     eventSource.on(event_types.CHAT_CHANGED, async () => {
+        imageViewer.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
@@ -2870,6 +2884,7 @@ jQuery(async () => {
     });
 
     eventSource.on(event_types.CHAT_CREATED, async () => {
+        imageViewer.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();

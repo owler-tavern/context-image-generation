@@ -112,17 +112,13 @@ test('reference capability feedback preserves saved preferences and clears when 
     assert.match(preferences, /id="cig_previous_image_reference_option"/);
 });
 
-test('image-size capability feedback preserves its saved value and the gallery popup is a real dialog', () => {
+test('image-size capability feedback preserves its saved value', () => {
     const preferences = panelMarkup('cig_settings_panel_preferences');
     assert.match(preferences, /id="cig_image_size_capability_note"[^>]*role="status"[^>]*aria-live="polite"/);
 });
 
-test('gallery and dialog controls retain visible, touch-safe focus affordances', () => {
+test('gallery previews retain a visible focus affordance', () => {
     assert.match(style, /\.cig_gallery_preview:focus-visible\s*\{[\s\S]*outline-offset:\s*-4px/);
-    const closeRule = style.match(/\.cig_popup_close\s*\{[\s\S]*?\n\}/)?.[0] || '';
-    assert.match(closeRule, /min-width:\s*44px/);
-    assert.match(closeRule, /min-height:\s*44px/);
-    assert.match(style, /\.cig_popup_close:focus-visible\s*\{[\s\S]*outline:/);
 });
 
 test('plain-language preference UI excludes diagnostic vocabulary and duplicate Retry actions', () => {

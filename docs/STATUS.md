@@ -8,7 +8,7 @@ Configure once, then illustrate a message or selected passage with one click. Fi
 
 ## Current milestone
 
-M4 run UI and explicit Retry are implemented on `codex/v3-m4`. The full local Node suite passed **651/651**; the full Chromium run passed **116/116**, followed by **9/9** focused UI/teardown checks after the final accessibility/teardown fixes. The resulting browser suite has 117 cases. Independent three-round review found no remaining P1/P2. Exact-head CI gates the merge into `codex/v3`. M5 shared viewer is next.
+M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generation/pull/20), commit `5ce8464`; exact-head and post-merge CI passed **651 Node tests and 117 browser cases**. M5 shared chat/Gallery viewer is being implemented on `codex/v3-m5`: native accessible dialog, validated local-image reads, collection navigation, zoom/pan and download. Focused viewer checks passed and independent scoped review found no remaining P1/P2. The final browser suite passed **137/137**, and the Node suite passed **650/650**; M6–M8 remain ahead.
 
 | Milestone | Status |
 | --- | --- |
@@ -18,9 +18,12 @@ M4 run UI and explicit Retry are implemented on `codex/v3-m4`. The full local No
 | M2 scope reduction | Implemented and tested: retired modules/jobs/presets removed, historical data inert, Gallery-only ownership transactions |
 | M3 saved setup/references | Implemented and tested in the simulated host: catalogs, model preferences, additive migrations, ordered references and generation record writing |
 | M4 run UI/Retry | Implemented: coordinator-subscribed status, per-run Cancel, guarded session replay, explicit recapture and paid-save recovery |
-| M5–M8 | Ahead: viewer, correction, Details, live acceptance/release |
+| M5 viewer | Implemented: shared chat/Gallery dialog, collection navigation, zoom/pan, validated download and focus/scroll cleanup; 650 Node / 137 browser cases passed |
+| M6–M8 | Ahead: correction, Details, live acceptance/release |
 
 ## Completed
+
+- M5 shared viewer: CIG-owned chat collections and Gallery snapshots, bounded validated local reads, safe Blob downloads, keyboard navigation/focus wrapping, zoom/pan and native modal cleanup. Separate Gallery viewing/removal touch targets and live DOM indices fix ambiguous tile actions. See [M5 contracts and evidence](v3/m5-image-viewer.md).
 
 - M4: per-run queued/preparing/generating/saving/terminal status stays with the validated originating message or a chat-scoped fallback. Elapsed time is factual and outside the live announcement region. Per-run Cancel ends at the commit boundary; slow saves show Still saving with Download and retain the artifact/fence.
 - Explicit Retry uses the same kernel and delivery controls, captures current credentials for the same route, and compares the frozen effective scene/options plus target, route, instruction and actual reference fingerprints. Changed/expired inputs require a visible current-message review and new paid-request confirmation. Failed storage offers Save again/Download, never paid Retry.
@@ -39,6 +42,8 @@ M4 run UI and explicit Retry are implemented on `codex/v3-m4`. The full local No
 
 ## Verification
 
+- M5 full suites: **650 Node tests and 137 Chromium browser cases passed**. The removed old popup mock accounts for one fewer Node case; 20 real-browser viewer cases cover the replacement, including native keyboard wrap, chat focus/scroll, media/URL cleanup and external native close. Independent scoped review found no remaining P1/P2; final CI gates publication.
+
 - M4 full local Node suite: **651 passed**, no failures/skips. Obsolete feature suites were removed with their implementations; retained persistence, security, decoding, admission and coordinator behavior remains covered.
 - M4 full local Chromium suite: **116 passed**, including real-entry generation, cancellation/stale/save recovery, safe media, legacy inertness, catalog/auth/route races, preference round trips, group references and live opt-out. The final UI/teardown slice passed 9/9; CI runs all 117 cases. M4 adds exact focused-scene replay, duplicate clicks, current/rotated keys, changed target/route/reference review, expiry/reload, cache fallback, queue/active cancellation, safe saving and teardown.
 - Source conversion inventory: zero Node test references to `index.js`. Active import traversal found no missing workspace modules; host imports are external. See [inventory](v3/source-test-inventory.md).
@@ -47,7 +52,7 @@ M4 run UI and explicit Retry are implemented on `codex/v3-m4`. The full local No
 
 ## Open release gates and limits
 
-- M5–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
+- M6–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
 - LinkAPI gateway support for separate native system instructions remains unverified; retain the working shape. Browser destination checks cannot establish DNS-aware backend egress policy. Actual installed host version, persistence, CORS, output dimensions/likeness, touch and quality acceptance remain unverified.
 - Planning PNG clone footprint remains unresolved before main merge; no external asset upload/history rewrite occurred.
 - Unsaved paid-image bytes and unconfirmed Gallery restore history are session-only. Other host clients are outside this extension's write fences. Media payload limits do not cap total browser heap/decoded pixels.
@@ -62,7 +67,7 @@ M4 run UI and explicit Retry are implemented on `codex/v3-m4`. The full local No
 
 ## Next action
 
-After the reviewed M4 merge, implement M5 shared chat/Gallery viewing and downloading while preserving captured-target and safe-media ownership controls.
+Finish exact-head M5 CI and merge into codex/v3, then implement M6 lightweight correction through the common kernel; preserve originals and explicit one-shot image-reference consent.
 
 ---
 
