@@ -2,7 +2,7 @@
 
 Turn a roleplay message or selected passage into a scene image. Configure the connection once, then use the message wand or `/proimagine` (`/proimg`, `/geminiimg`).
 
-This is the **v3 development branch**. Saved setup, global references, Gallery, run progress and explicit Retry are implemented through M4; viewer, correction and Details work remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
+This is the **v3 development branch**. Saved setup, global references, Gallery, run progress, explicit Retry and shared viewing are implemented through M5; correction and Details work remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
 
 This fork of [Elouann's original extension](https://github.com/elouannd/context-image-generation) adds LinkAPI support without changing the active Chat Completion profile. Credit for the original extension belongs to Elouann; the project uses The Unlicense. BlueOwler maintains the fork with manual direction and AI-assisted development using OpenAI Codex.
 
@@ -35,6 +35,8 @@ For a network/busy failure, **Retry** explicitly sends a new request and may inc
 ## References and Gallery
 
 **Use avatar references** applies globally to character and persona avatars. Reference order is clicked speaker, active character, persona, remaining group members, then the optional previous image. Duplicates are removed and the model limit applies before image reads. Missing optional images are skipped with a notice; unknown reference support stays conservative. Scene text controls clothing, action and setting.
+
+Open a generated chat image (or its **View generated image** button) or a Gallery thumbnail in the shared viewer. Previous/Next browse the current chat or Gallery collection; Fit, zoom and Download never generate. Closing restores focus and scroll. Prompt text is optional. Request Details and Adjust remain later milestones.
 
 Gallery is available directly, without an extras toggle. Gallery removal clears history records while preserving saved files and historical references. Appearance Memory, Story Memory, Cinematic Suggestions, per-character avatar controls and post-image Improve tools are removed. Their old settings, chat metadata and files remain inactive rollback data.
 

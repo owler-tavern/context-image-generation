@@ -1,6 +1,6 @@
 # Context Image Generation v3 — Implementation Plan
 
-> Status: M4 run UI and explicit Retry are built; engineering verification is recorded in STATUS.md. M5–M8 and live host/provider acceptance remain ahead.
+> Status: M5 shared chat/Gallery viewing is built; engineering verification is recorded in STATUS.md. M6–M8 and live host/provider acceptance remain ahead.
 > Date: 2026-12-08. Target branch: `codex/v3`. Target release: `3.0.0`.
 > Base: `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving its selected-passage/menu fix. `main` is still `1.7.1` (the premature v2.5 merge was reverted); see [Branching and release path](#branching-and-release-path).
 > Product owner decisions: five providers + Custom API, global host-avatar references, Preview + Gallery, removal of adjacent story tools, and all six UI concepts.
@@ -300,3 +300,7 @@ No product-scope question remains for the six approved concepts. Engineering mus
 M4 implements UX-3 and contracts 1/3/4/5 through the existing kernel. Coordinator subscriptions expose safe state/stage metadata after terminal facts are complete; opt-in telemetry invalidations carry no prompt/body. Run presentation, elapsed-time announcements, Cancel and recovery are covered in real-entry browser tests at 320/768/1024/1440 pixels. The replay descriptor store and comparison enforce the planned bounded session lifetime, changed-input review and current credentials without persisting images or secrets. Original generation remains usable when replay cannot be cached.
 
 The full retained Node suite passed 651 cases. A full 116-case browser run and final 9-case UI/teardown rerun passed; the final CI browser suite has 117 cases. Independent review found no remaining P1/P2 after fixes. [M4 contracts/evidence](v3/m4-run-and-retry.md) records the detailed boundaries. M5 viewing, M6 correction, M7 Details and M8 live acceptance/release remain ahead; no installed runtime or paid provider was changed/tested.
+
+## December 9 M5 execution record
+
+M5 implements UX-4 with a shared native-dialog viewer, chat/Gallery collection snapshots, zoom/pan, validated Blob downloads, stale-read fencing and lifecycle/focus/scroll cleanup. Gallery removal remains a distinct confirmed history-only transaction. [M5 contracts and evidence](v3/m5-image-viewer.md) describe media budgets, native popup ordering limits and browser behavior coverage. Correction, Details and live release acceptance remain M6–M8.
