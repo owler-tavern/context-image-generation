@@ -263,6 +263,10 @@ function showGenerationError(error, operation = 'Image generation') {
             providerId: settings.provider || 'unknown',
             modelId: settings.model,
         });
+    if (normalized.category === 'cancelled') {
+        toastr.info(normalized.userMessage, 'Context Image Generation');
+        return;
+    }
     console.error(`[${extensionName}] ${operation} error:`, getSafeProviderErrorLogFields(normalized));
     setSetupRuntimeIssue(normalized, operation);
     toastr.error(normalized.userMessage, 'Context Image Generation');

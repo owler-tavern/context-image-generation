@@ -4,9 +4,13 @@
 Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
 
 ## Current milestone
-Implementation started: initial M0.5 browser harness and M1a response/artifact validation slices, on an isolated milestone branch for review into `codex/v3`. These are partial milestones; no v3 release or live installation change.
+M0.5 browser coverage expanded after merging [PR #11](https://github.com/owler-tavern/context-image-generation/pull/11) into `codex/v3` at `3b1cfac`. The next slice adds real-entry behavior tests and fixes cancellation reporting. M0.5 and M1 remain partial; see the [source-test conversion inventory](v3/source-test-inventory.md). No v3 release or live installation change.
 
 ## Completed
+- Merged PR #11 after rechecking its exact head and all four green checks.
+- Expanded Chromium coverage from one to 15 behavior cases: registered wand/slash and aliases; rendered-message injection; settings save/reload and canonical legacy-avatar migration; cancellation; provider failure; stale message/chat Gallery recovery; selected passage across a menu; setup readiness/ARIA/focus; inert old auto-generation preferences.
+- Fixed the observed Cancel-as-network-error bug. Coordinator-owned cancellation carries an explicit typed result through normalization, shows an informational notice and does not create a Setup issue. Unrequested pre-commit aborts and post-commit save failures remain failures. Added a non-cooperating provider regression proving late results cannot deliver after cancellation and waiting for the coordinator's operation slot to drain.
+- Replaced four source-text tests only after browser equivalents passed. Kept remaining security/retirement guards; inventoried all 29 original source-consuming files, including the Gallery test that evaluates production code rather than merely matching text.
 - Initial M0.5 slice: Playwright Chromium loads the real extension/settings in an isolated stub host, changes a saved preference, checks the empty-message guard and completes one simulated wand request through upload, attachment, chat save and metadata readback. Unexpected requests fail the test. Added a separate browser CI job and locked development dependencies; no runtime dependencies.
 - Initial M1a slice: extracted the shared bounded/cancellable response reader so retained LinkAPI no longer imports the retiring native adapters. The reader owns bounded storage; native LinkAPI JSON/error reads are bounded and malformed JSON is rejected without body disclosure. Native request shape is preserved.
 - Artifact decoder now permits only supported raster signatures/MIMEs (PNG, JPEG, GIF, WebP, AVIF), canonicalizes `image/jpg` to `image/jpeg`, and rejects active/unknown declared types even when bytes resemble a raster file.
@@ -19,6 +23,8 @@ Implementation started: initial M0.5 browser harness and M1a response/artifact v
 - Prepared the complete v3 implementation plan, all 20 audit-ID dispositions, the accepted target ADR and six approved PNG concepts. The six UI features remain planned.
 
 ## Verification
+- Browser-coverage slice: **1,016 Node tests passed**, **15 Chromium browser tests passed** locally. The count reflects five added cancellation tests and four source tests replaced by browser coverage; no obsolete-feature tests were dropped.
+- Independent Sol review: no remaining P1/P2. Its 32 focused Node tests and 15 Chromium cases passed, including cancellation after commit, unrequested download aborts, persisted settings/Gallery, late response suppression and preservation of Setup error/status behavior. Live host/provider integration remains unverified.
 - Initial foundation full Node suite: **1,015 passed, 0 failed** (26 additional regressions over the 989-test starting baseline).
 - `npm run test:browser`: **1 passed** in Chromium on Windows; real entry/settings modules, simulated provider/host storage. Linux Chromium and Node jobs also passed in both [PR CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48229759963) and [branch CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48229746587) for implementation commit `a1d19d7`.
 - `npm audit --audit-level=high`: **0 vulnerabilities** in the locked development dependencies.
@@ -31,7 +37,7 @@ Implementation started: initial M0.5 browser harness and M1a response/artifact v
 - Planning package links, asset paths, audit-ID coverage and docs-only diff are checked before publication. No runtime or workflow change is part of the subsequent planning commit.
 
 ## Failures / open issues
-- M0.5 remains partial: no source-regex tests have been removed; equivalent behavior coverage/inventory is still required before M2. The browser fixture proves simulated host behavior, not real host persistence or provider quality.
+- M0.5 remains partial: four source-text tests have browser replacements; remaining production bridges are listed in the conversion inventory. The browser fixture proves simulated host behavior, not real host persistence or provider quality. No M2-retired path has yet been declared obsolete.
 - M1a remains partial: other catalog/error readers, destination/redirect controls, ancillary image-download deadlines and remaining audit cases are open. This slice does not close SEC-MED-4 or claim all media readers are safe.
 - M0 release-order decision and planning-image clone footprint remain open; no `main` merge/tag or history rewrite has occurred. The initial slice can be reviewed independently of that release decision.
 - The original failed workflow is historical; its inherited failures are fixed on v3. Git CLI push was rejected because its credentials belong to a different account; publication used the connected GitHub account with repository write permission.
@@ -46,7 +52,7 @@ Implementation started: initial M0.5 browser harness and M1a response/artifact v
 - No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
 
 ## Next action
-Review/land [PR #11](https://github.com/owler-tavern/context-image-generation/pull/11), then complete M0.5 behavior-test conversion and remaining M1 security work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
+Land the reviewed browser-coverage/cancellation slice, then complete remaining M0.5 production bridges and M1 security work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
 
 ---
 
