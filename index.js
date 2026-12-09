@@ -1,3 +1,4 @@
+import { ownValue, isSafeMapKey } from './lib/providers/safe-map.js';
 import { createPersistenceFence } from './lib/scene-generation/persistence-fence.js';
 import { createPendingArtifactStore } from './lib/scene-generation/pending-artifacts.js';
 import { createSaveRecoveryController } from './lib/scene-generation/save-recovery.js';
@@ -413,29 +414,30 @@ function clearSetupRuntimeIssue() {
 function getProviderApiKey(settings, providerId) {
     const customConnection = getCustomConnection(settings, providerId);
     if (customConnection) return getCustomConnectionKey(settings, customConnection);
-    const providerKeys = settings.provider_keys;
-    if (providerKeys && typeof providerKeys === 'object' && typeof providerKeys[providerId] === 'string') return providerKeys[providerId];
+    const key = ownValue(ownValue(settings, 'provider_keys'), providerId);
+    if (typeof key === 'string') return key;
     return providerId === 'linkapi' ? settings.linkapi_key || '' : '';
 }
 
 function setProviderApiKey(settings, providerId, value) {
-    if (!settings.provider_keys || typeof settings.provider_keys !== 'object' || Array.isArray(settings.provider_keys)) settings.provider_keys = {};
+    if (!isSafeMapKey(providerId)) return;
+    if (!Object.hasOwn(settings, 'provider_keys') || !settings.provider_keys || typeof settings.provider_keys !== 'object' || Array.isArray(settings.provider_keys)) settings.provider_keys = {};
     settings.provider_keys[providerId] = value;
     if (providerId === 'linkapi') { settings.linkapi_key = value; settings.provider_keys.linkapi = value; }
 }
 
 function getCustomConnectionStore(settings) {
-    return migrateCustomConnections(settings?.custom_connections);
+    return migrateCustomConnections(ownValue(settings, 'custom_connections'));
 }
 
 function getCustomConnection(settings, connectionId = settings?.provider) {
-    return getCustomConnectionStore(settings).connections?.[connectionId];
+    return ownValue(getCustomConnectionStore(settings).connections, connectionId);
 }
 
 function getCustomConnectionKey(settings, connection) {
     if (!connection?.credentialRef) return '';
-    const keys = settings?.custom_connection_keys;
-    return keys && typeof keys === 'object' && typeof keys[connection.credentialRef] === 'string' ? keys[connection.credentialRef] : '';
+    const key = ownValue(ownValue(settings, 'custom_connection_keys'), connection.credentialRef);
+    return typeof key === 'string' ? key : '';
 }
 
 function projectSelectedProviderUi(settings, providerId = settings?.provider || 'makersuite', modelId = settings?.model, options = {}) {
@@ -476,11 +478,11 @@ function getSelectedReferenceCapability(settings) {
 
 function getProviderDiscoveryState(settings, providerId) {
     const custom = getCustomConnectionStore(settings);
-    if (custom.connections[providerId]) {
-        const evidence = custom.evidence[providerId];
-        const states = settings.model_discovery;
-        const customStoredState = states && typeof states === 'object' && !Array.isArray(states) ? states[providerId] : undefined;
-        const currentDiscovery = projectCurrentCustomDiscoveryState(custom.connections[providerId], customStoredState);
+    if (ownValue(custom.connections, providerId)) {
+        const evidence = ownValue(custom.evidence, providerId);
+        const states = ownValue(settings, 'model_discovery');
+        const customStoredState = states && typeof states === 'object' && !Array.isArray(states) ? ownValue(states, providerId) : undefined;
+        const currentDiscovery = projectCurrentCustomDiscoveryState(ownValue(custom.connections, providerId), customStoredState);
         return evidence ? { evidence: {
             kind: 'openai-list', source: 'custom connection /models endpoint', observedAt: evidence.observedAt,
             retryCount: 0, connectionId: providerId, revision: evidence.revision,
@@ -490,14 +492,15 @@ function getProviderDiscoveryState(settings, providerId) {
             rejectedCount: currentDiscovery.evidence?.rejectedCount || 0,
         }, ...(currentDiscovery.warning ? { warning: currentDiscovery.warning } : {}) } : currentDiscovery;
     }
-    const states = settings.model_discovery;
-    return states && typeof states === 'object' && !Array.isArray(states) && states[providerId] && typeof states[providerId] === 'object'
-        ? states[providerId]
+    const states = ownValue(settings, 'model_discovery');
+    return states && typeof states === 'object' && !Array.isArray(states) && ownValue(states, providerId) && typeof ownValue(states, providerId) === 'object'
+        ? ownValue(states, providerId)
         : {};
 }
 
 function setProviderDiscoveryState(settings, providerId, result) {
-    if (!settings.model_discovery || typeof settings.model_discovery !== 'object' || Array.isArray(settings.model_discovery)) settings.model_discovery = {};
+    if (!isSafeMapKey(providerId)) return;
+    if (!Object.hasOwn(settings, 'model_discovery') || !settings.model_discovery || typeof settings.model_discovery !== 'object' || Array.isArray(settings.model_discovery)) settings.model_discovery = {};
     settings.model_discovery[providerId] = {
         evidence: result?.evidence && {
             kind: result.evidence.kind,
@@ -514,11 +517,11 @@ function setProviderDiscoveryState(settings, providerId, result) {
         ...(result?.warning ? { warning: { code: result.warning.code } } : {}),
     };
     const custom = getCustomConnectionStore(settings);
-    if (custom.connections[providerId]) {
+    if (ownValue(custom.connections, providerId)) {
         const catalogSucceeded = !result?.warning || result.warning.code === 'DISCOVERY_EMPTY';
         const nextEvidence = catalogSucceeded ? nextCustomDiscoveryEvidence({
-            connection: custom.connections[providerId],
-            currentEvidence: custom.evidence[providerId],
+            connection: ownValue(custom.connections, providerId),
+            currentEvidence: ownValue(custom.evidence, providerId),
             observedAt: result?.evidence?.observedAt || new Date().toISOString(),
         }) : undefined;
         settings.custom_connections = migrateCustomConnections({

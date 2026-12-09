@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buildScenePrompt, extractSceneText } from '../lib/scene-prompt.js';
+import { spawnSync } from 'node:child_process';
+import { buildScenePrompt, extractSceneText, MAX_SCENE_INPUT_CODE_UNITS } from '../lib/scene-prompt.js';
 import { createGenerationPlan } from '../lib/generation-plan.js';
 import { buildGenerationMessages } from '../lib/rp/reference-message-parts.js';
 import { buildGeminiProxyRequest } from '../lib/providers/gemini-proxy.js';
@@ -181,4 +182,52 @@ test('production snapshot uses cleaned sources for interpretation and outgoing p
     assert.match(capture, /selectedPassage: scenePrompt\.focusText/);
     assert.match(capture, /prompt: \{ \.\.\.scenePrompt/);
     assert.doesNotMatch(capture, /sourceMessage: prompt, focusText, nearbyMessages: recentMessages/);
+});
+
+
+test('rejects oversized input before cleanup with a fixed non-echoing error', () => {
+    assert.equal(extractSceneText('x'.repeat(MAX_SCENE_INPUT_CODE_UNITS)).length, MAX_SCENE_INPUT_CODE_UNITS);
+    for (const value of ['x'.repeat(MAX_SCENE_INPUT_CODE_UNITS + 1), '<tracker>' + 'secret'.repeat(18000), '🌸'.repeat(MAX_SCENE_INPUT_CODE_UNITS / 2 + 1)]) {
+        assert.throws(() => extractSceneText(value), (error) => error.code === 'SCENE_INPUT_TOO_LARGE' && error.message === 'Scene input exceeds the 100 Ki UTF-16 code-unit limit.');
+    }
+    assert.throws(() => buildScenePrompt({ sourceMessage: 'Story', nearbyMessages: [{ text: 'x'.repeat(MAX_SCENE_INPUT_CODE_UNITS + 1) }] }), { code: 'SCENE_INPUT_TOO_LARGE' });
+});
+
+test('malformed tag and summary scans complete in a bounded subprocess', () => {
+    for (const size of [12000, 48000, 96000]) {
+        const result = spawnSync(process.execPath, [new URL('./scene-prompt-scaling-fixture.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/u, '$1'), String(size)], { encoding: 'utf8', timeout: 10000 });
+        assert.equal(result.error, undefined, result.error?.message);
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stdout, /completed/u);
+    }
+});
+
+test('handles unusually long details summaries without arbitrary truncation', () => {
+    assert.equal(extractSceneText('<details><summary>' + ' '.repeat(1100) + 'Status</summary>SECRET</details>After.'), 'After.');
+    assert.match(extractSceneText('<details><summary>' + 'Long '.repeat(300) + '</summary>Narrative</details>After.'), /Narrative/u);
+});
+
+
+test('recovers metadata after an unclosed attribute and preserves summary brackets', () => {
+    assert.doesNotMatch(extractSceneText('Story <div title="unclosed <tracker>PRIVATE</tracker> After.'), /PRIVATE/u);
+    assert.doesNotMatch(extractSceneText('Story <div title="unclosed [PARALLEL|private]PRIVATE[/PARALLEL] After.'), /PRIVATE/u);
+    assert.equal(extractSceneText('<details><summary>Status [optional]</summary>Narrative details</details>After'), 'Status [optional]\nNarrative details\nAfter');
+});
+
+
+test('recovers after a later quote and recognizes entities split by markup', () => {
+    assert.doesNotMatch(extractSceneText('Story <div title="unclosed <tracker>PRIVATE</tracker> She said "hello".'), /PRIVATE/u);
+    assert.equal(extractSceneText('<details><summary>Sta&#<b></b>116;us</summary>PRIVATE</details>After'), 'After');
+});
+
+test('removes parallel blocks with brackets in the opening annotation', () => {
+    assert.equal(extractSceneText('Story [PARALLEL|lane [tag]PRIVATE[/PARALLEL] After.'), 'Story\n After.'.replace('\n ', '\n'));
+});
+
+
+test('preserves source indexes and recovers bracket metadata after malformed HTML', () => {
+    assert.equal(extractSceneText('İ [PARALLEL]PRIVATE'), 'İ');
+    assert.equal(extractSceneText('İ [PARALLEL|lane [tag]PRIVATE[/PARALLEL] After.'), 'İ\nAfter.');
+    assert.doesNotMatch(extractSceneText('Story <div title="unclosed [tracker]PRIVATE[/tracker] After.'), /PRIVATE/u);
+    assert.doesNotMatch(extractSceneText('Story [tracker|lane [tag]PRIVATE[/tracker] After.'), /PRIVATE/u);
 });
