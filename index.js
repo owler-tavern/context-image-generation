@@ -1,3 +1,4 @@
+import { rasterFileExtension } from './lib/providers/raster-image.js';
 import { resolveRouteReferenceCapability, withRouteReferenceCapability } from './lib/providers/reference-capability.js';
 /**
  * Context Image Generation 🍌
@@ -2123,7 +2124,7 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
     let url = existingPath;
     if (!url) {
         try {
-            url = await saveBase64AsFile(imageData, extensionName, `cig_gallery_${Date.now()}`, 'png');
+            url = await saveBase64AsFile(imageData, extensionName, `cig_gallery_${Date.now()}`, rasterFileExtension(sourceMetadata?.mimeType));
         } catch (error) {
             console.error(`[${extensionName}] Failed to save gallery image:`, error);
             throw error;
@@ -2139,6 +2140,7 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
         timestamp: Date.now(),
         messageId: messageId,
         ...(galleryChatId ? { chatId: galleryChatId } : {}),
+        ...(sourceMetadata?.mimeType ? { mimeType: sourceMetadata.mimeType } : {}),
         ...(sourceMetadata ? { sourceMetadata } : {}),
     };
     settings.gallery.unshift(insertedItem);
@@ -3329,9 +3331,9 @@ function createMessageDeliveryDependencies(request) {
     let currentMessageElement = null;
 
     return {
-        saveImage: async (imageData) => {
+        saveImage: async (imageData, { mimeType } = {}) => {
             const fileName = `cig_${Date.now()}`;
-            const filePath = await saveBase64AsFile(imageData, extensionName, fileName, 'png');
+            const filePath = await saveBase64AsFile(imageData, extensionName, fileName, rasterFileExtension(mimeType));
             console.log(`[${extensionName}] Image saved to:`, filePath);
             return filePath;
         },
@@ -3530,7 +3532,7 @@ function onCigImageArrowKeydown(event) {
 const slashGenerationDelivery = createPreviewGalleryDeliveryAdapter({
     addToGallery: async (artifact, plan) => {
         const imageDataUrl = `data:${artifact.mimeType};base64,${artifact.imageData}`;
-        await addToGallery(artifact.imageData, plan.prompt.sourceMessage, null);
+        await addToGallery(artifact.imageData, plan.prompt.sourceMessage, null, null, { mimeType: artifact.mimeType });
         return { url: imageDataUrl };
     },
     showPreview: (url) => {

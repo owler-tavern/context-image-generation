@@ -113,3 +113,19 @@ test('artifact boundary clamps downloader bytes and cannot override its active s
         maxBytes: 32, downloadLimits: { maxBytes: 4 }, fetchImpl: async () => image(),
     }), /size limit/);
 });
+
+
+test('download detects raster bytes with missing, generic, or mismatched supported MIME', async () => {
+    const jpeg = Uint8Array.from([255, 216, 255]);
+    for (const headers of [{}, { 'content-type': 'application/octet-stream' }, { 'content-type': 'image/png' }]) {
+        const result = await downloadImageData('https://cdn.example.com/a', {
+            fetchImpl: async () => new Response(jpeg, { headers }),
+        });
+        assert.equal(result.mimeType, 'image/jpeg');
+    }
+    for (const headers of [{}, { 'content-type': 'application/octet-stream' }, { 'content-type': 'image/png' }]) {
+        await assert.rejects(downloadImageData('https://cdn.example.com/a', {
+            fetchImpl: async () => new Response(new TextEncoder().encode('<svg></svg>'), { headers }),
+        }), /mime|magic/i);
+    }
+});

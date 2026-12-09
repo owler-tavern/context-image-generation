@@ -38,7 +38,7 @@ test('message delivery validates the captured target, saves once, attaches once,
 
     assert.equal(delivered, true);
     assert.deepEqual(calls, ['save-image', 'validate', 'attach', 'validate', 'save-chat', {
-        gallery: 'gallery/cig_1.png', metadata: undefined,
+        gallery: 'gallery/cig_1.png', metadata: { mimeType: 'image/png' },
     }]);
 });
 
@@ -51,6 +51,7 @@ test('message delivery rejects a stale chat/message without attaching it', async
     assert.equal(calls.includes('save-chat'), false);
     assert.deepEqual(calls.at(-2), {
         gallery: 'gallery/cig_1.png', metadata: {
+            mimeType: 'image/png',
             source: 'message', chatId: 'mira-chat.jsonl', messageId: 2, messageFingerprint: 'v1-9d8aac7b',
             attachmentStatus: 'not-attached', reason: 'chat-changed',
         },

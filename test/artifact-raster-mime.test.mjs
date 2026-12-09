@@ -13,7 +13,7 @@ const avif = (brand = 'avif', compatible = '') => {
     return bytes;
 };
 
-for (const mime of ['image/svg+xml', 'image/x-icon', 'image/unknown', 'application/octet-stream', 'text/html']) {
+for (const mime of ['image/svg+xml', 'image/x-icon', 'image/unknown', 'text/html']) {
     test(`rejects PNG bytes declared as ${mime}`, async () => {
         await assert.rejects(decodeGenerationArtifact(inline(png, mime)), /mime|magic/i);
     });
@@ -49,4 +49,36 @@ test('rejects active MIME from both downloaded images and data URLs', async () =
     await assert.rejects(decodeGenerationArtifact('https://images.example/image', {
         fetchImpl: async () => new Response(png, { headers: { 'content-type': 'image/svg+xml' } }),
     }), /mime/i);
+});
+
+
+test('detects raster bytes regardless of missing, generic, or mismatched supported labels', async () => {
+    const jpeg = Uint8Array.from([255, 216, 255]);
+    const webp = ascii('RIFF0000WEBP');
+    for (const [bytes, label, expected] of [
+        [jpeg, 'image/png', 'image/jpeg'],
+        [png, 'image/jpeg', 'image/png'],
+        [webp, undefined, 'image/webp'],
+        [png, 'application/octet-stream', 'image/png'],
+    ]) assert.equal((await decodeGenerationArtifact(inline(bytes, label))).mimeType, expected);
+});
+
+test('rejects active or unknown bytes even with a supported raster label', async () => {
+    for (const bytes of [ascii('<svg></svg>'), ascii('<html></html>'), Uint8Array.from([0, 0, 1, 0]), ascii('unknown')]) {
+        await assert.rejects(decodeGenerationArtifact(inline(bytes, 'image/png')), /magic|mime/i);
+    }
+});
+
+
+test('detects raster bytes in a data URL without a MIME label', async () => {
+    const webp = ascii('RIFF0000WEBP');
+    const result = await decodeGenerationArtifact(`data:;base64,${Buffer.from(webp).toString('base64')}`);
+    assert.equal(result.mimeType, 'image/webp');
+});
+
+test('all inline MIME spellings retain active declarations and reject conflicts', async () => {
+    const data = Buffer.from(png).toString('base64');
+    await assert.rejects(decodeGenerationArtifact({ inlineData: { data, mime_type: 'text/html' } }), /mime/i);
+    await assert.rejects(decodeGenerationArtifact({ inlineData: { data, mimeType: 'image/png', mime_type: 'text/html' } }), /conflicting/i);
+    assert.equal((await decodeGenerationArtifact({ inlineData: { data, mime_type: 'image/jpeg' } })).mimeType, 'image/png');
 });
