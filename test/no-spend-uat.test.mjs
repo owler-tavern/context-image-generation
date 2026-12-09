@@ -112,10 +112,7 @@ test('controlled no-spend flow creates, validates, fetches, selects, and deletes
     const globalObject = { fetch: async () => { throw new Error('ungated fetch'); } };
     const gate = createNoSpendInterceptionGate({
         catalogUrl: 'https://fixture.invalid/v1/models',
-        fetchImpl: async (url) => ({
-            ok: true, status: 200, redirected: false, url,
-            json: async () => ({ data: [{ id: 'fixture-image-model' }] }),
-        }),
+        fetchImpl: async () => Response.json({ data: [{ id: 'fixture-image-model' }] }),
     });
     let discovery;
     await runControlledNoSpendUat({

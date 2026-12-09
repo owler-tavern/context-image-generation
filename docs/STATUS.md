@@ -4,9 +4,14 @@
 Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
 
 ## Current milestone
-M0.5 browser coverage expanded after merging [PR #11](https://github.com/owler-tavern/context-image-generation/pull/11) into `codex/v3` at `3b1cfac`. The next slice adds real-entry behavior tests and fixes cancellation reporting. M0.5 and M1 remain partial; see the [source-test conversion inventory](v3/source-test-inventory.md). No v3 release or live installation change.
+M1a network hardening after merging [PR #12](https://github.com/owler-tavern/context-image-generation/pull/12) into `codex/v3` at `eed6683`. The current slice hardens returned-image downloads and catalog discovery; details and limitations are in [network boundaries](v3/network-boundaries.md). M0.5 production bridges and the broader M1 audit remain open. No v3 release or live installation change.
 
 ## Completed
+- Merged PR #12 after rechecking its exact head, independent review and four green checks.
+- Added returned-image URL validation before I/O and at each visible redirect: HTTPS, no userinfo/ambiguous input, normalized private/local literal/name blocks. Browser requests omit cookies and referrer. Hidden or already-followed redirects fail closed.
+- Removed the ancillary image downloader's automatic deadline. Reused bounded owned response storage and shared canonical raster validation; cancellation handles stalled reads and discards late responses. Artifact-specific byte caps and active cancellation cannot be enlarged/overridden by download options.
+- Bounded catalog responses (2 MiB), built-in error responses (64 KiB), incoming catalog count (5,000), and discovery time (15 seconds, including async parsers). Credentialed discovery rejects redirects. Invalid or partial results preserve saved models; Custom API model IDs share the existing persistence validation boundary.
+- Added browser assertions proving same-origin cookies and private-page referrer are omitted and an opaque redirect does not request its private destination. Updated the no-spend fixture to a real streamed Response without weakening its assertions.
 - Merged PR #11 after rechecking its exact head and all four green checks.
 - Expanded Chromium coverage from one to 15 behavior cases: registered wand/slash and aliases; rendered-message injection; settings save/reload and canonical legacy-avatar migration; cancellation; provider failure; stale message/chat Gallery recovery; selected passage across a menu; setup readiness/ARIA/focus; inert old auto-generation preferences.
 - Fixed the observed Cancel-as-network-error bug. Coordinator-owned cancellation carries an explicit typed result through normalization, shows an informational notice and does not create a Setup issue. Unrequested pre-commit aborts and post-commit save failures remain failures. Added a non-cooperating provider regression proving late results cannot deliver after cancellation and waiting for the coordinator's operation slot to drain.
@@ -23,6 +28,8 @@ M0.5 browser coverage expanded after merging [PR #11](https://github.com/owler-t
 - Prepared the complete v3 implementation plan, all 20 audit-ID dispositions, the accepted target ADR and six approved PNG concepts. The six UI features remain planned.
 
 ## Verification
+- Download/discovery slice: **1,040 Node tests passed**, **17 Chromium browser tests passed** locally. Independent Sol review: no remaining blocking P1/P2 after correcting credentialed discovery redirects and custom-ID preservation; its 75 focused tests and both new browser checks passed.
+- The first full run exposed one JSON-only test fixture without a bounded response stream. Replaced it with `Response.json` and kept the no-spend assertions; the complete suite then passed.
 - Browser-coverage slice: **1,016 Node tests passed**, **15 Chromium browser tests passed** locally. The count reflects five added cancellation tests and four source tests replaced by browser coverage; no obsolete-feature tests were dropped.
 - Independent Sol review: no remaining P1/P2. Its 32 focused Node tests and 15 Chromium cases passed, including cancellation after commit, unrequested download aborts, persisted settings/Gallery, late response suppression and preservation of Setup error/status behavior. Live host/provider integration remains unverified.
 - Initial foundation full Node suite: **1,015 passed, 0 failed** (26 additional regressions over the 989-test starting baseline).
@@ -38,7 +45,7 @@ M0.5 browser coverage expanded after merging [PR #11](https://github.com/owler-t
 
 ## Failures / open issues
 - M0.5 remains partial: four source-text tests have browser replacements; remaining production bridges are listed in the conversion inventory. The browser fixture proves simulated host behavior, not real host persistence or provider quality. No M2-retired path has yet been declared obsolete.
-- M1a remains partial: other catalog/error readers, destination/redirect controls, ancillary image-download deadlines and remaining audit cases are open. This slice does not close SEC-MED-4 or claim all media readers are safe.
+- M1a remains partial: accumulated stored-catalog limits, other provider response/error readers, dual-method local HTTP warnings, DNS-aware host enforcement and remaining audit cases are open. Incoming catalog bounds do not cap an accumulated stored union. The generation-download deadline is now removed; no claim that all media readers are safe.
 - M0 release-order decision and planning-image clone footprint remain open; no `main` merge/tag or history rewrite has occurred. The initial slice can be reviewed independently of that release decision.
 - The original failed workflow is historical; its inherited failures are fixed on v3. Git CLI push was rejected because its credentials belong to a different account; publication used the connected GitHub account with repository write permission.
 - All audit rows except ENG-CRIT-1 remain planned/open until independently fixed or removed with regression evidence. No claim of full security closure.
@@ -52,7 +59,7 @@ M0.5 browser coverage expanded after merging [PR #11](https://github.com/owler-t
 - No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
 
 ## Next action
-Land the reviewed browser-coverage/cancellation slice, then complete remaining M0.5 production bridges and M1 security work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
+Land the reviewed download/discovery slice, then complete remaining stored-catalog/network controls, M0.5 production bridges and M1b security/recovery work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
 
 ---
 

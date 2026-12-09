@@ -262,17 +262,21 @@ test('reports retry count when a retryable request ultimately fails', async () =
 test('aborts retry delay and fetch when signal is aborted', async () => {
     const controller = new AbortController();
     const delays = [];
+    let onDelay;
+    const delayStarted = new Promise(resolve => { onDelay = resolve; });
     const pending = discoverProviderModels({
         providerId: 'tokenreply',
         apiKey: 'test-key',
         signal: controller.signal,
         sleep: async (_delay, signal) => await new Promise((resolve) => {
             delays.push(signal);
+            onDelay();
             if (signal.aborted) return resolve();
             signal.addEventListener('abort', resolve, { once: true });
         }),
         fetchImpl: async () => new Response('', { status: 503 }),
     });
+    await Promise.race([delayStarted, pending.then(() => { throw new Error('Discovery ended before entering its retry delay.'); })]);
     controller.abort();
     await assert.rejects(pending, (error) => error?.name === 'AbortError');
     assert.equal(delays.length, 1);
