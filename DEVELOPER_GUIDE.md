@@ -30,7 +30,7 @@ Capture the active key privately before projecting settings; key stores, proxy s
 
 The global avatar setting takes precedence over preserved split flags. Host reference order is clicked speaker, active character, persona, remaining group members, then optional previous image. Deduplicate and cap before fetching. No prose/cast heuristic or saved-look override participates. Missing optional files do not fail the paid request; cancellation still propagates. A live reference opt-out before dispatch removes its descriptors and bytes, while a later opt-in cannot add uncaptured sources.
 
-`model-preferences.js` preserves image preferences per connection/model without enabling unsupported fields. `generation-record.js` writes schema 1 allowlisted artifact details: bounded cleaned scene, labels/IDs, requested/dispatched options, known dimensions or null, outcome and reference descriptors. It excludes system instruction, full chat/context, keys and image bytes. M4 implements replay storage/Retry and Retry origin IDs; M7 owns record rendering.
+`model-preferences.js` preserves image preferences per connection/model without enabling unsupported fields. `generation-record.js` writes schema 1 allowlisted artifact details: bounded cleaned scene, labels/IDs, requested/dispatched options, known dimensions or null, outcome and reference descriptors. It excludes system instruction, full chat/context, keys and image bytes. M4 implements replay storage/Retry and Retry origin IDs; M7 renders records through a read-only redacted projection.
 
 ## Persistence and legacy ownership
 
@@ -50,7 +50,7 @@ Host image readers validate narrow same-origin paths before I/O, refuse redirect
 
 Notifications use per-call text escaping. Debug is opt-in and logs fixed events/categories/numeric status only. Host verification tools execute trusted source only with explicit acknowledgment; `node:vm` is not a security sandbox. No provider credentials, private settings, raw prompts or image payloads belong in Git/test artifacts.
 
-Run `npm test` and `npm run test:browser`. Tests import retained modules or use actual `index.js` in an intercepted fake host; Node tests no longer inspect the entrypoint source. [Source-test inventory](docs/v3/source-test-inventory.md) records replacements and obsolete feature suites. Browser proof is simulated host engineering evidence, not live host persistence/provider quality. Release acceptance still covers actual host version, dimensions/likeness, touch behavior and remaining M7–M8 work. Keep the current manifest until the planned v3 release.
+Run `npm test` and `npm run test:browser`. Tests import retained modules or use actual `index.js` in an intercepted fake host; Node tests no longer inspect the entrypoint source. [Source-test inventory](docs/v3/source-test-inventory.md) records replacements and obsolete feature suites. Browser proof is simulated host engineering evidence, not live host persistence/provider quality. Release acceptance still covers actual host version, dimensions/likeness, touch behavior and remaining M8 release work. Keep the current manifest until the planned v3 release.
 
 Catalog discovery only lists model IDs; it does not verify the selected route or image generation. Live generation verification is separate.
 
@@ -59,3 +59,5 @@ M4 replay/run presentation contracts, bounds and acceptance evidence are in [m4-
 M5 shared viewer contracts and acceptance evidence are in [m5-image-viewer.md](docs/v3/m5-image-viewer.md).
 
 M6 correction uses the same kernel and delivery adapters. Private viewer origin tokens, captured context/delivery identity, pre-admission cancellation, source-first consent and rollback behavior are specified in [m6-correction.md](docs/v3/m6-correction.md). Correction records retain the combined effective scene up to 102,400 characters; ordinary generation keeps its prior 12,000-character retention cap.
+
+M7 Details uses `request-details.js` for allowlist projection and native dialog lifecycle. New records and compact Gallery/chat labels redact then-active credentials before field caps; display re-redacts current known keys and credential-shaped values. Diagnostics retains its separate structural allowlist, applies value/discovery-key redaction before limits, and uses bounded generation-time masked plan inspections. [M7 details and preview contracts](docs/v3/m7-request-details.md) records cache ownership, expiry, dimension extraction, validation and release limits.

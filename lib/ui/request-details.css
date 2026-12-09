@@ -1,0 +1,18 @@
+.cig-request-details { box-sizing: border-box; width: min(94vw, 640px); max-width: 94vw; max-height: 92vh; padding: 0; border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 8px; color: var(--SmartThemeBodyColor, #eee); background: var(--SmartThemeBlurTintColor, #222); }
+.cig-request-details::backdrop { background: rgb(0 0 0 / 75%); }
+.cig-details-shell { display: grid; gap: 20px; padding: 20px; }
+.cig-details-shell header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cig-details-shell h2, .cig-details-shell h3, .cig-details-shell p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.cig-details-shell [data-details="scene"] { white-space: pre-wrap; }
+.cig-details-shell dl { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(0, 2fr); gap: 8px 12px; margin: 0; }
+.cig-details-shell dd { margin: 0; overflow-wrap: anywhere; }
+.cig-details-shell button { min-height: 44px; min-width: 44px; padding: 8px 12px; color: inherit; background: var(--SmartThemeQuoteColor, #444); border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 4px; cursor: pointer; }
+.cig-details-shell button:disabled { opacity: .6; cursor: default; }
+.cig-details-shell button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cig-details-reference { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; }
+.cig-details-reference img { width: 72px; height: 72px; object-fit: contain; }
+@media (max-width: 480px) { .cig-request-details { width: 100vw; max-width: 100vw; max-height: 100dvh; } .cig-details-shell { padding: 16px; } }
+.cig-details-shell header { position: sticky; top: -20px; z-index: 1; background: var(--SmartThemeBlurTintColor, #222); }
+.cig-details-shell [data-details="scene"] { max-height: min(34vh, 18rem); overflow: auto; }
+.cig-details-shell [data-details="scene"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@media (max-width: 480px) { .cig-details-shell header { top: -16px; } }
