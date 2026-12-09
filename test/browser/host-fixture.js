@@ -9,7 +9,7 @@ export const imageResponse = { responseContent:{ parts:[{ inlineData:{ mimeType:
 const hostModules = {
   '/script.js': `
     export const chat_metadata = window.host.metadata;
-    export const event_types = { CHAT_CHANGED:'chat_changed', CHAT_CREATED:'chat_created', CHARACTER_MESSAGE_RENDERED:'character_rendered', USER_MESSAGE_RENDERED:'user_rendered' };
+    export const event_types = { CHAT_CHANGED:'chat_changed', CHAT_CREATED:'chat_created', CHARACTER_MESSAGE_RENDERED:'character_rendered', USER_MESSAGE_RENDERED:'user_rendered', MESSAGE_SWIPED:'message_swiped' };
     export const eventSource = { on(type, fn) { (window.host.events[type] ||= []).push(fn); } };
     export const saveSettingsDebounced = () => window.host.saveSettings();
     export const saveSettings = async () => window.host.saveSettings();
@@ -17,7 +17,7 @@ const hostModules = {
     export const saveChatConditional = saveChat;
     export const getRequestHeaders = () => ({ 'Content-Type':'application/json' });
     export const appendMediaToMessage = (...args) => window.host.media.push(args);
-    export const user_avatar = ''; export const getUserAvatar = () => ''; export const name1 = 'User';
+    export const user_avatar = window.host.userAvatar || ''; export const getUserAvatar = avatar => avatar ? '/User%20Avatars/' + encodeURIComponent(avatar) : ''; export const name1 = 'User';
   `,
   '/scripts/extensions.js': `export const extension_settings = window.host.settings; export const getContext = () => window.host.context;`,
   '/scripts/utils.js': `export const getBase64Async = async () => ''; export const saveBase64AsFile = async (...args) => { window.host.uploads.push(args); if (window.host.failUploads) throw new Error('Upload fixture failed'); if(window.host.holdUploads) await new Promise(resolve=>window.host.releaseUploads.push(resolve)); const url=window.host.uploadResult ?? ('/fake/image.' + args[3]); window.host.files[url]={data:args[0],extension:args[3]}; return url; };`,
@@ -31,7 +31,7 @@ const hostModules = {
   '/scripts/group-chats.js': `export const saveGroupChat = async () => window.host.persistChat();`,
 };
 
-export async function installHost({ page, context, initialSettings = {}, providerHandler } = {}) {
+export async function installHost({ page, context, initialSettings = {}, providerHandler, personaAvatar = '' } = {}) {
   const errors = [], unexpected = [], providerCalls = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
@@ -40,7 +40,7 @@ export async function installHost({ page, context, initialSettings = {}, provide
     if (url.origin !== 'http://cig.test') { unexpected.push(url.href); return route.abort(); }
     if (url.pathname === '/') return route.fulfill({ contentType:'text/html', body:`<!doctype html><link rel="stylesheet" href="${prefix}style.css"><style>.mes_button { display:inline-block; width:24px; height:24px }</style><div id="extensions_settings"></div><div class="mes" mesid="0"><div class="mes_text">A quiet forest with a silver river</div><div class="extraMesButtons"></div></div><script>
       window.host={settings:JSON.parse(localStorage.getItem('host-settings') || ${JSON.stringify(JSON.stringify({ "context-image-generation": initialSettings }))}),metadata:{},savedMetadata:{},events:{},commands:[],settingsSaves:0,chatSaves:0,uploads:[],media:[],notices:[],context:{chatId:'test-chat',chat:[{mes:'',is_user:false}],name2:'Character',characterId:0,characters:[{avatar:'fixture.png',name:'Character'}],groups:[]}};
-      host.files=Object.create(null); host.savedChats=Object.create(null); host.releaseChatSaves=[]; host.releaseUploads=[];
+      host.userAvatar=${JSON.stringify(personaAvatar)}; host.files=Object.create(null); host.savedChats=Object.create(null); host.releaseChatSaves=[]; host.releaseUploads=[];
       host.persistChat=async()=>{ const id=host.context.chatId; const record=[{chat_metadata:structuredClone(host.metadata)},...structuredClone(host.context.chat)]; host.chatSaves++; if(host.holdChatSaves) await new Promise(resolve=>host.releaseChatSaves.push(resolve)); host.savedChats[id]=record; host.savedMetadata=record[0].chat_metadata; };
       host.saveSettings=()=>{ host.settingsSaves++; if(host.failSettings) throw new Error('Settings fixture failed'); localStorage.setItem('host-settings', JSON.stringify(structuredClone(host.settings))); };
       host.emit=async (type, ...args)=>{ for (const fn of host.events[type] || []) await fn(...args); };

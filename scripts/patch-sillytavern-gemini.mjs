@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, mkdtemp } from 'node:fs/promises';
+import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
@@ -43,9 +43,7 @@ async function main() {
     const after = patchSillyTavernGeminiSource(before);
     if (before === after) return console.log(JSON.stringify({ status: 'already-patched', file }));
     if (!args.includes('--apply')) return console.log(JSON.stringify({ status: 'patch-required', file, models: PREVIEW_MODELS }));
-    const backupRoot = join(tmpdir(), 'cig-host-backups');
-    await mkdir(backupRoot, { recursive: true });
-    const backupDirectory = await mkdtemp(join(backupRoot, 'gemini-'));
+    const backupDirectory = await mkdtemp(join(tmpdir(), 'cig-host-backup-'));
     const backup = join(backupDirectory, 'chat-completions.js');
     await writeFile(backup, before, 'utf8');
     // Refuse to overwrite a host file that changed after inspection.

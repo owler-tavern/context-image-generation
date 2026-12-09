@@ -128,6 +128,7 @@ test('message menu preserves selected passage when native selection collapses', 
   await page.locator('.cig_message_gen').click();
   await expect.poll(() => host.providerCalls.length).toBe(1);
   await expect.poll(() => page.evaluate(() => host.chatSaves)).toBeGreaterThan(0);
+  await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
   expect(JSON.stringify(host.providerCalls[0])).toContain('[Primary visual moment - focus on this selected passage]: silver river');
   assertClean(host);
 });

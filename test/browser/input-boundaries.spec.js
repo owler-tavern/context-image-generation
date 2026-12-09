@@ -23,9 +23,7 @@ test('oversized scene refuses before provider dispatch and allows a shorter mess
   await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
   expect(host.providerCalls).toHaveLength(1);
   expect(host.unexpected).toEqual([]);
-  expect(host.errors).toHaveLength(1);
-  expect(host.errors[0]).toContain('category: input');
-  expect(host.errors[0]).not.toContain('Private scene');
+  expect(host.errors).toEqual([]);
 });
 
 for (const [label, input] of [

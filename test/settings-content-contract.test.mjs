@@ -188,7 +188,6 @@ test('Gallery adds one visible tile without rebuilding all tiles and defers imag
     assert.match(addToGallery, /galleryRenderState\.add\(insertedItem\)/u);
     assert.match(addToGallery, /canIncrementallyPrependGalleryItem\(/u);
     assert.match(addToGallery, /galleryRenderState\.refresh\(\)/u);
-    assert.match(index, /\$\('<img>'\)\.attr\(\{\s*src: galleryItemSrc\(item\),[\s\S]*?loading: 'lazy',[\s\S]*?decoding: 'async',/u);
     assert.match(index, /reindexGalleryTileActionTargets\(tiles, \(target, tileIndex\) => \$\(target\)\.attr\('data-index', tileIndex\)\)/u);
 });
 

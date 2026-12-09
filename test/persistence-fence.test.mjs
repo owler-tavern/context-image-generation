@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPersistenceFence } from '../lib/scene-generation/persistence-fence.js';
+import { createPersistenceFence, createKeyedPersistenceFence } from '../lib/scene-generation/persistence-fence.js';
 
 test('a second whole-state write waits through write acknowledgement and readback', async () => {
     const enqueue = createPersistenceFence();
@@ -24,4 +24,20 @@ test('a failed write permits the next explicit persistence attempt', async () =>
     const second = enqueue(async () => 'saved');
     await assert.rejects(first, /write failed/);
     assert.equal(await second, 'saved');
+});
+
+
+test('captured chat fences serialize one chat through settlement without blocking another', async () => {
+    const enqueue = createKeyedPersistenceFence();
+    const calls = [];
+    let release;
+    const first = enqueue('chat-A', async () => { calls.push('first'); await new Promise(resolve => { release = resolve; }); });
+    const second = enqueue('chat-A', async () => { calls.push('second'); });
+    await enqueue('chat-B', async () => { calls.push('other-chat'); });
+    assert.deepEqual(calls, ['first', 'other-chat']);
+    release(); await first; await second;
+    assert.deepEqual(calls, ['first', 'other-chat', 'second']);
+    await assert.rejects(enqueue('chat-A', async () => { throw Error('write failed'); }));
+    await enqueue('chat-A', async () => { calls.push('reused'); });
+    assert.equal(calls.at(-1), 'reused');
 });

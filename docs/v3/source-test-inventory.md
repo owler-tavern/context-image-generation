@@ -8,15 +8,15 @@ This inventory is a migration gate, not permission to remove coverage. No M2 fea
 
 - `scene-generation-entrypoints.contract.test.mjs`: replace the registration/aliases and automatic-control assertions with `browser/entrypoints.behavior.spec.js` (real registered slash command, rendered-message callbacks, exactly one provider request) and `browser/settings.behavior.spec.js` (no automatic controls or dispatch with legacy flags/events). Keep the structural secondary-dispatcher retirement guard until M2.
 - `settings-readiness.contract.test.mjs`: replace readiness-rendering and tab-ARIA wiring assertions with `browser/settings.behavior.spec.js` (missing key, polite status, no online claim, accessible incomplete label, focus/cancel and active-tab preservation). Keep layout, host-compatibility and cache guards until their behavior cases exist.
-- `avatar-toggle.contract.test.mjs`: browser tests now prove default and both legacy avatar preference migrations and reload. Keep the source guard until production reference-payload wiring is covered too.
+- `avatar-toggle.contract.test.mjs`: fully replaced and removed. `browser/avatar-payload.behavior.spec.js` verifies canonical character/persona payloads, global-off no reads/images, unsupported-reference model gating without erasing the saved preference, and inert legacy swipe/render/chat events. `browser/settings.behavior.spec.js` verifies default and both legacy migrations, one global checkbox and reload.
 
-These changes replace four Node source tests with browser behavior coverage; green counts are not a completion criterion.
+The initial slice replaced four Node source tests. The media/persistence slice replaces the remaining avatar contract test, completing the first whole source-consuming file: 28 of the original 29 files still have remaining source seams. Green counts are not a completion criterion.
 
 ## Remaining owning seams
 
 | Node file under `test/` | Remaining behavior / disposition before removing source assertions |
 | --- | --- |
-| `avatar-toggle.contract.test.mjs` | Production global-avatar flag to reference payload/capability wiring. Migration/UI already exercised in browser. |
+
 | `custom-gemini-connections.test.mjs` | Real Custom API editor protocol/route controls. Keep existing pure validation/discovery behavior. |
 | `gallery-recovery.test.mjs` | Production function evaluation, **not an unused source read**. Preserve recovery/save failure behavior while extracting Gallery in M2. |
 | `linkapi-compatibility.test.mjs` | Preserve route and flag-migration tests; replace runtime legacy-control absence with browser assertion before deleting that guard. |
@@ -49,3 +49,8 @@ These changes replace four Node source tests with browser behavior coverage; gre
 ## Evidence and limits
 
 Run `npm test` and `npm run test:browser`. Tests use real production imports with fake host storage/providers; they cannot prove live host persistence, billing, network-provider compatibility or arbitrary delayed retries. The failure case observes one second with no second request. Cancellation and stale-target cases release the delayed response and assert no attachment to the new target. M0.5 remains open for the remaining bridges listed above.
+
+
+## Additional behavior bridges in the media/persistence slice
+
+Two individual assertions inside retained source-consuming tests now have browser equivalents: startup removal of retired post-image surfaces (`browser/entrypoints.behavior.spec.js`) and Gallery image lazy/async attributes plus validated blob rendering (`browser/host-media-security.spec.js`). The old startup-log text anchor and unsafe direct-src assertion are removed. Other assertions in those files remain; this does not classify either whole file obsolete or complete the 29-file conversion gate.
