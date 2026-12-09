@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted target for v3; implementation pending. This decision records the user's approval of all six UI concepts. It supersedes ADR-002's restriction to exactly wand/slash actions and its allowance for saved appearance/cinematic/Story Memory contributions for v3. ADR-002 remains the historical v2.5 contract; its shared-kernel, explicit user intent, scene authority and safe delivery principles remain.
+Accepted target for v3. Wand/slash and explicit Retry are implemented through M4; correction remains M6. This decision records the user's approval of all six UI concepts. It supersedes ADR-002's restriction to exactly wand/slash actions and its allowance for saved appearance/cinematic/Story Memory contributions for v3. ADR-002 remains the historical v2.5 contract; its shared-kernel, explicit user intent, scene authority and safe delivery principles remain.
 
 ## Date
 
@@ -37,4 +37,4 @@ The user wants straightforward image generation, with infrequent setup in Settin
 
 Extend request normalization, production adapters and architectural tests deliberately; do not weaken entrypoint assertions globally. Assert that only the four explicit actions can dispatch, all share coordinator/readiness/target controls, and Settings/viewer/details never generate. Test per-run Cancel, duplicate clicks, changed chat/target, failed persistence without regeneration, reference limits/off flags, and one-shot correction consent. Full UI and release criteria are in [the v3 plan](../V3_IMPLEMENTATION_PLAN.md).
 
-This ADR documents a future target; it does not claim runtime adapters already exist.
+M4 implements the Retry adapter and session replay controls; the fourth adapter, correction, remains a future M6 target.

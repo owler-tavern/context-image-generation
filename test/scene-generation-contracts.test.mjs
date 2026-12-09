@@ -6,8 +6,8 @@ import {
   normalizeGenerationRequest,
 } from '../lib/scene-generation/contracts.js';
 
-test('ADR-002 permits only wand and slash generation sources', () => {
-  assert.deepEqual(GENERATION_SOURCES, ['wand', 'slash']);
+test('ADR-003 M4 permits wand, slash and explicit Retry generation sources', () => {
+  assert.deepEqual(GENERATION_SOURCES, ['wand', 'slash', 'retry']);
 });
 
 test('delivery is explicit for each allowed source', () => {

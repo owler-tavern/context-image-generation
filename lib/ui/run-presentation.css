@@ -1,0 +1,25 @@
+/* Per-run generation status, using the host theme and button styles. */
+.cig-run {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.5rem;
+    margin: 0.5rem 0;
+    border: 1px solid var(--SmartThemeBorderColor, currentColor);
+    border-radius: 0.5rem;
+}
+
+.cig-run-status {
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.cig-run-message { font-weight: normal; }
+.cig-run-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cig-run-actions[hidden], .cig-run-action[hidden] { display: none !important; }
+.cig-run-action { min-height: 44px; margin: 0; }
+.cig-run-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
