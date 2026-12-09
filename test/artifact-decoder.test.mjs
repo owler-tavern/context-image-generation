@@ -44,3 +44,11 @@ test('artifact decoder validates downloaded URL artifacts through the bounded do
         fetchImpl: async () => ({ ok: true, status: 200, headers: new Headers({ 'content-type': 'image/png' }), body: { getReader() { let done = false; return { async read() { if (done) return { done: true }; done = true; return { done: false, value: Uint8Array.from([1, 2, 3]) }; }, releaseLock() {} }; } } }),
     }), /magic|image/i);
 });
+
+test('URL and inline artifact outputs report the same actual PNG header dimensions', async () => {
+    const completePng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII=';
+    const inline = await decodeGenerationArtifact(`data:image/png;base64,${completePng}`);
+    const remote = await decodeGenerationArtifact('https://images.example/result.png', {fetchImpl:async()=>new Response(Buffer.from(completePng,'base64'),{headers:{'content-type':'image/png'}})});
+    assert.deepEqual({width:remote.width,height:remote.height},{width:inline.width,height:inline.height});
+    assert.equal(remote.width,1); assert.equal(remote.height,1);
+});

@@ -1,3 +1,5 @@
+import { createRequestDetails, projectRequestDetails } from './lib/ui/request-details.js';
+import { createReferencePreviewCache } from './lib/scene-generation/reference-previews.js';
 import { createCorrectionDialog } from './lib/ui/correction-dialog.js';
 import { buildCorrectionPrompt } from './lib/scene-generation/correction.js';
 import { createReplayStore, createReplayDescriptor, compareReplayDescriptor, fingerprintReplayBytes } from './lib/scene-generation/replay-store.js';
@@ -70,7 +72,7 @@ import { createSceneGenerationKernel } from './lib/scene-generation/kernel.js';
 import { createMessageDeliveryAdapter, createPreviewGalleryDeliveryAdapter } from './lib/scene-generation/delivery.js';
 import { createProductionGenerationEntrypoints, registerProductionGenerationEntrypoints } from './lib/scene-generation/production-entrypoints.js';
 import { buildGenerationKey, getMessageFingerprint, validateMessageTarget } from './lib/rp-target.js';
-import { attachNormalizedProviderError, getSafeProviderErrorLogFields, normalizeProviderError } from './lib/providers/errors.js';
+import { attachNormalizedProviderError, getSafeProviderErrorLogFields, normalizeProviderError, redactLocalDetailsText } from './lib/providers/errors.js';
 import { createChatLifecycleEpoch } from './lib/rp-lifecycle.js';
 import { createGenerationPlan, mapAspectRatioToImageSize } from './lib/generation-plan.js';
 import { inspectGenerationPlan } from './lib/providers/preflight.js';
@@ -148,6 +150,9 @@ generationCoordinator.subscribe(() => {
     updateGenerationCancellationControl();
 });
 const replayStore = createReplayStore();
+const referencePreviews = createReferencePreviewCache();
+const sessionGenerationRecords = new Map();
+const safeRunPlanInspections = new Map();
 const runOrigins = new Map();
 const retryLocks = new Set();
 const privateReplayGuards = new WeakMap();
@@ -159,6 +164,7 @@ const runPresentation = createRunPresentation({ document,
     onRecapture: id => reviewCurrentMessage(id),
     onSetup: (id, action) => { const origin=runOrigins.get(id);if(!origin)return; $('#cig_settings > .inline-drawer > .inline-drawer-content').show();activateSettingsTab('setup');if(action==='model'){useImageConnection(origin.providerId);$('#cig_model').trigger('focus');}else openConnectionEditor(origin.providerId); document.getElementById('cig_settings')?.scrollIntoView({block:'nearest'}); },
     onSave: id => { const artifactId = runOrigins.get(id)?.artifactId; if (artifactId) return saveRecovery.retry(artifactId, () => persistPendingToGallery(artifactId)).catch(error => showGenerationError(error)); },
+    onDetails: id => openRunDetails(id),
     onDownload: id => { const artifactId = runOrigins.get(id)?.artifactId; if (artifactId) downloadPendingArtifact(artifactId); },
 });
 
@@ -218,6 +224,8 @@ function renderGenerationRuns() {
         const view = projectRunView({run,metadata:{...metadata,recaptureAvailable:metadata.source==='wand' && Boolean(metadata.target)},replayAvailable:Boolean(descriptor),recovery});
         if (run.state === 'failed' && !descriptor && !recovery && (metadata.hadReplay || metadata.replayUnavailable) && !['authentication','model_unavailable','capacity','input','unsupported_capability','preflight_required'].includes(run.terminal?.error?.category)) { view.reviewRequired=true;view.retryAvailable=false;view.recaptureAvailable=metadata.source==='wand';view.message='Exact Retry is unavailable after reload or expiry. Review the current message to generate a new request.'; }
         if (run.state === 'failed' && metadata.source === 'correction' && !recovery && !view.setupAction) { view.retryAvailable = false; view.reviewRequired = false; view.message += ' Reopen the original image and choose Adjust to send a new request, which may incur another charge.'; }
+        view.detailsAvailable = ['completed','failed','stale','save-indeterminate'].includes(run.state) && Boolean(metadata.artifactId && (sessionGenerationRecords.has(metadata.artifactId) || pendingGenerationRecords.has(metadata.artifactId)));
+        view.label = redactLocalDetailsText(view.label || metadata.label || '', detailsSecrets(), 240);
         runPresentation.render(view,parent);
         if (!['completed','failed','cancelled','stale'].includes(run.state)) activeVisible=true;
     }
@@ -269,8 +277,9 @@ const correctionOrigins = new WeakMap();
 const artifactChatContexts = new Map();
 let previewArtifact = null;
 const correctionLocks = new WeakSet();
+const requestDetails = createRequestDetails({ readPreviews: id => referencePreviews.get(id), subscribePreviews: listener => referencePreviews.subscribe(listener), onDiagnostics: exportDiagnostics });
 const correctionDialog = createCorrectionDialog({ onSubmit: submitCorrection, onGenerateCurrent: generateCurrentForCorrection });
-const imageViewer = createImageViewer({ onAdjust: (item, opener) => openCorrection(item.originToken, opener), read: (item, { signal }) => readHostImage(item.source, { kind: 'gallery', signal }) });
+const imageViewer = createImageViewer({ onDetails: (item, opener) => openImageDetails(item.originToken, opener), onAdjust: (item, opener) => openCorrection(item.originToken, opener), read: (item, { signal }) => readHostImage(item.source, { kind: 'gallery', signal }) });
 const galleryImageDisposers = new WeakMap();
 const galleryImageViews = createHostImageViews({ read: (item, { signal }) => readHostImage(galleryImageSource(item), { kind: 'gallery', signal }) });
 const enqueueGalleryWrite = createPersistenceFence();
@@ -296,7 +305,7 @@ window.addEventListener('pagehide', event => { if (!event.persisted) { m4Dispose
 window.addEventListener('beforeunload', event => {
     if (pendingArtifacts.hasRetained()) { event.preventDefault(); event.returnValue = ''; }
 });
-window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); imageViewer.dispose(); correctionDialog.dispose(); artifactChatContexts.clear(); previewArtifact = null; } });
+window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); imageViewer.dispose(); correctionDialog.dispose(); requestDetails.dispose(); referencePreviews.dispose(); sessionGenerationRecords.clear(); safeRunPlanInspections.clear(); artifactChatContexts.clear(); previewArtifact = null; } });
 
 window.addEventListener('pagehide', event => { if (!event.persisted) { sceneStateRetries.dispose(); sceneRetryEntries.clear(); } });
 
@@ -382,7 +391,13 @@ function renderAdvancedPlanInspector() {
 
 function exportDiagnostics() {
     const settings = extension_settings[extensionName] || {};
-    const blob = new Blob([serializeDiagnosticsExport({ runs: generationCoordinator.list(), discovery: settings.model_discovery })], { type: 'application/json' });
+    const secrets = detailsSecrets();
+    const diagnostics = JSON.parse(serializeDiagnosticsExport({ runs: generationCoordinator.list(), discovery: settings.model_discovery, redactText: value => sanitizeDetailsTree(value,secrets) }));
+    diagnostics.runs = diagnostics.runs.map(run => {
+        const plan = safeRunPlanInspections.get(run.runId);
+        return {...run,plan,providerId:plan?.route?.providerId,modelId:plan?.route?.modelId};
+    });
+    const blob = new Blob([JSON.stringify(sanitizeDetailsTree(diagnostics, detailsSecrets()), null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
@@ -1636,7 +1651,7 @@ async function collectSceneGenerationReferences(snapshot, _request, context = {}
     const plan = createGenerationPlan(planInput);
     const messages = buildGenerationMessages(plan, assets, buildReferenceMessageParts(plan, assets));
     const dispatchedPlan = createGenerationPlan({ ...planInput, messages });
-    lastGenerationPlanInspection = inspectGenerationPlan(dispatchedPlan);
+    lastGenerationPlanInspection = sanitizeDetailsTree(inspectGenerationPlan(dispatchedPlan), [...detailsSecrets(),...Object.values(privateGenerationCredentials.get(snapshot.settingsSnapshot) || {})]);
     const connection = snapshot.customConnection ? { ...snapshot.customConnection, providerId: dispatchedPlan.resolved.providerId, confirmedRevision: snapshot.confirmedRevision }
         : { id: dispatchedPlan.resolved.connectionId, providerId: dispatchedPlan.resolved.providerId, kind: snapshot.providerRoute?.credentialKey ? 'browser-api-key' : 'sillytavern-proxy', enabled: true };
     return { plan: dispatchedPlan, snapshot, messages, connection };
@@ -1687,9 +1702,12 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
             try { replayStore.begin(execution.runId,descriptor);const metadata=runOrigins.get(execution.runId);if(metadata)metadata.hadReplay=true; }
             catch { if(snapshot.request.source==='retry')throw replayReviewError();const metadata=runOrigins.get(execution.runId);if(metadata)metadata.replayUnavailable=true; }
         }
-        lastGenerationPlanInspection=inspectGenerationPlan(dispatchedPlan);
+        lastGenerationPlanInspection=rememberSafePlan(execution.runId, dispatchedPlan, [activeCredential,privateExecution.apiKey,privateExecution.reverseProxy]);
         if(['retry','correction'].includes(snapshot.request.source)) activeCredential=getProviderApiKey(extension_settings[extensionName],dispatchedPlan.resolved.providerId);
         execution.telemetry?.record('host-post','started');
+        const detailArtifactId = privateRecoveryIds.get(snapshot.settingsSnapshot);
+        const waitingRecord = recordActualGeneration(dispatchedPlan, {}, detailArtifactId || '', {activeSecrets:[activeCredential,privateExecution.apiKey,privateExecution.reverseProxy],provider:snapshot.providerRoute.provider.label,requestedImageSize:snapshot.settingsSnapshot.image_size,requestedAspectRatio:snapshot.settingsSnapshot.aspect_ratio});
+        rememberGenerationRecord(detailArtifactId, {...waitingRecord,result:'requesting',references:{used:[],omitted:[...waitingRecord.references.omitted,...waitingRecord.references.used.map(ref=>({...ref,reason:'request-not-confirmed'}))]}});
         const generated = await dispatchProviderRoute({
             plan: dispatchedPlan,
             connection,
@@ -1705,9 +1723,17 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
             },
         });
         execution.retainArtifact?.(generated);
-        const generationRecord = createGenerationRecord(dispatchedPlan, generated, '', { provider: snapshot.providerRoute.provider.label, requestedImageSize: snapshot.settingsSnapshot.image_size, requestedAspectRatio: snapshot.settingsSnapshot.aspect_ratio });
+        const generationRecord = recordActualGeneration(dispatchedPlan, generated, '', { activeSecrets:[activeCredential,privateExecution.apiKey,privateExecution.reverseProxy], provider: snapshot.providerRoute.provider.label, requestedImageSize: snapshot.settingsSnapshot.image_size, requestedAspectRatio: snapshot.settingsSnapshot.aspect_ratio });
         const recoveryId = privateRecoveryIds.get(snapshot.settingsSnapshot);
-        if (recoveryId) pendingGenerationRecords.set(recoveryId, { ...generationRecord, artifactId: recoveryId });
+        if (recoveryId) {
+            const record = { ...generationRecord, artifactId: recoveryId };
+            pendingGenerationRecords.set(recoveryId, record); rememberGenerationRecord(recoveryId, record);
+            // Ownership transfers to the bounded completed-generation preview cache
+            // after a provider result, even when host persistence subsequently fails.
+            const sent = adapterConsumesReferences(dispatchedPlan) ? dispatchedPlan.references : [];
+            const previews = sent.map((ref, index) => ({ ...record.references.used[index], mimeType: dispatchedPlan.referenceAssets[ref.assetId]?.mimeType, imageData: dispatchedPlan.referenceAssets[ref.assetId]?.data }));
+            try { referencePreviews.put(recoveryId, previews); } catch { /* Optional previews never block saving a paid result. */ }
+        }
         if (snapshot.customConnection) {
                 const currentSettings = extension_settings[extensionName];
                 const currentStore = getCustomConnectionStore(currentSettings);
@@ -1749,11 +1775,14 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
         return generated && typeof generated === 'object'
             ? {
                 ...generated,
-                __cigSceneMetadata: createSceneArtifactMetadata(dispatchedPlan.scene),
+                __cigSceneMetadata: createSceneArtifactMetadata(sanitizeDetailsTree(dispatchedPlan.scene, [...detailsSecrets(),activeCredential,privateExecution.apiKey,privateExecution.reverseProxy])),
                 __cigGenerationRecord: generationRecord,
             }
             : generated;
     } catch (error) {
+        const detailId = privateRecoveryIds.get(snapshot.settingsSnapshot);
+        const detailRecord = sessionGenerationRecords.get(detailId);
+        if (detailRecord?.result === 'requesting') rememberGenerationRecord(detailId, {...detailRecord,result:'failed'});
         if (error?.code==='REPLAY_REVIEW_REQUIRED') { const metadata=runOrigins.get(execution.runId);if(metadata)metadata.reviewRequired=true;throw error; }
         throw attachNormalizedProviderError(error, { providerId: dispatchedPlan.resolved.providerId, modelId: dispatchedPlan.resolved.modelId, activeSecrets: [activeCredential, privateExecution.apiKey, privateExecution.reverseProxy] });
     } finally {
@@ -1779,7 +1808,8 @@ const sceneGenerationKernel = createSceneGenerationKernel({
         const execution = generationCoordinator.enqueue(plan, run);
         const prior = request.source==='retry' ? runOrigins.get(request.originRunId) : null;
         if (!runOrigins.has(execution.runId)) runOrigins.set(execution.runId,{chatKey:activeRunChatKey(),target:cloneSnapshot(request.target),source:prior?.source || request.source,
-            destination:request.destination,sender:request.sender || '',providerId:snapshot.planInput.resolved.providerId,label:`${snapshot.providerRoute.provider.label || snapshot.planInput.resolved.providerId} · ${snapshot.planInput.resolved.modelId}`.slice(0,240)});
+            destination:request.destination,sender:request.sender || '',providerId:snapshot.planInput.resolved.providerId,label:redactLocalDetailsText(`${snapshot.providerRoute.provider.label || snapshot.planInput.resolved.providerId} · ${snapshot.planInput.resolved.modelId}`, detailsSecrets(), 240)});
+        rememberSafePlan(execution.runId, plan, Object.values(privateGenerationCredentials.get(snapshot.settingsSnapshot) || {}));
         if (request.source === 'correction') { correctionDialog.close(); imageViewer.close(); }
         updateGenerationCancellationControl();renderGenerationRuns();
         return execution;
@@ -1790,13 +1820,13 @@ const sceneGenerationKernel = createSceneGenerationKernel({
     artifactRecovery: {
         reserve: ({ snapshot, request, plan, runId }) => {
             const id = pendingArtifacts.reserve({ maxImageBytes: ARTIFACT_LIMITS.maxBytes, metadata: {
-                prompt: (plan.prompt.messageContent || request.prompt).slice(0, 200), target: request.target || null, chat: snapshot.recoveryChat,
+                prompt: projectRequestDetails({schema:1,scene:plan.prompt.messageContent || request.prompt},{activeSecrets:[...detailsSecrets(),...Object.values(privateGenerationCredentials.get(snapshot.settingsSnapshot) || {})]}).scene.slice(0,200), target: request.target || null, chat: snapshot.recoveryChat,
             } });
             const metadata=runOrigins.get(runId);if(metadata)metadata.artifactId=id;
             if (snapshot.trustedChatKey) artifactChatContexts.set(id, snapshot.trustedChatKey);
             while (artifactChatContexts.size > 256) artifactChatContexts.delete(artifactChatContexts.keys().next().value);
             privateRecoveryIds.set(snapshot.settingsSnapshot, id);
-            pendingGenerationRecords.set(id, createGenerationRecord(plan, {}, id, { provider: snapshot.providerRoute.provider.label, requestedImageSize: snapshot.settingsSnapshot.image_size, requestedAspectRatio: snapshot.settingsSnapshot.aspect_ratio }));
+            pendingGenerationRecords.set(id, recordActualGeneration(plan, {}, id, { provider: snapshot.providerRoute.provider.label, requestedImageSize: snapshot.settingsSnapshot.image_size, requestedAspectRatio: snapshot.settingsSnapshot.aspect_ratio }));
             return id;
         },
         retain: (id, artifact) => pendingArtifacts.retain(id, artifact),
@@ -1854,7 +1884,7 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
     const insertedItem = {
         id: galleryId,
         url: url,
-        prompt: prompt.substring(0, 200),
+        prompt: (sourceMetadata?.generationRecord?.scene || projectRequestDetails({schema:1,scene:prompt},{activeSecrets:detailsSecrets()}).scene).slice(0,200),
         timestamp: Date.now(),
         messageId: messageId,
         ...(galleryChatId ? { chatId: galleryChatId } : {}),
@@ -1893,14 +1923,15 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
 }
 
 function createGalleryTile(item, index) {
+    const safePrompt = projectRequestDetails({schema:1,scene:item?.sourceMetadata?.generationRecord?.scene || item?.prompt || ''},{activeSecrets:detailsSecrets()}).scene.slice(0,200);
     const thumb = $('<div class="cig_gallery_item"></div>')
         .attr('data-index', index)
-        .attr('title', item.prompt || '');
+        .attr('title', safePrompt);
     const preview = $('<button type="button" class="cig_gallery_preview" aria-label="View generated image">')
         .attr('data-index', index)
         .attr('title', 'View generated image');
     const image = $('<img>').attr({
-        alt: item.prompt ? `Generated image: ${item.prompt}` : 'Generated image',
+        alt: safePrompt ? `Generated image: ${safePrompt}` : 'Generated image',
         loading: 'lazy',
         decoding: 'async',
     }).appendTo(preview);
@@ -2322,7 +2353,7 @@ function createMessageDeliveryDependencies(request, recoveryId) {
             currentMessage.extra.media.push({
                 url: savedPath,
                 type: MEDIA_TYPE.IMAGE,
-                title: sourcePrompt.substring(0, 100),
+                title: (result.__cigGenerationRecord?.scene || projectRequestDetails({schema:1,scene:sourcePrompt},{activeSecrets:detailsSecrets()}).scene).slice(0,100),
                 source: MEDIA_SOURCE.GENERATED,
                 cig_owner: extensionName,
                 ...(recoveryId ? { cig_artifact_id: recoveryId } : {}),
@@ -2503,11 +2534,12 @@ const slashGenerationDelivery = createPreviewGalleryDeliveryAdapter({
         const imageDataUrl = `data:${artifact.mimeType};base64,${artifact.imageData}`;
         const id = artifact.__cigRecoveryId;
         if (id) {
-            if (!pendingGenerationRecords.has(id)) pendingGenerationRecords.set(id, createGenerationRecord(plan, artifact, id));
+            if (!pendingGenerationRecords.has(id)) pendingGenerationRecords.set(id, recordActualGeneration(plan, artifact, id));
             await persistPendingToGallery(id);
         }
         else await addToGallery(artifact.imageData, plan.prompt.sourceMessage, null, null, { mimeType: artifact.mimeType });
-        previewArtifact = { source: imageDataUrl, artifactId: id || 'preview:generated', scene: plan.prompt.messageContent || plan.prompt.sourceMessage, chatId: plan.target?.chatId || null, destination: 'preview-gallery' };
+        const previewRecord = pendingGenerationRecords.get(id) || sessionGenerationRecords.get(id) || recordActualGeneration(plan,artifact,id || '');
+        previewArtifact = { record: previewRecord, source: imageDataUrl, artifactId: id || 'preview:generated', scene: previewRecord.scene, chatId: plan.target?.chatId || null, destination: 'preview-gallery' };
         return { url: imageDataUrl };
     },
     showPreview: (url) => {
@@ -2615,11 +2647,72 @@ function removeRetiredMessageSurfaces() {
     $('.cig_visible_canon, .cig_scene_inspection, .cig_continuity_shelf').remove();
 }
 
+function rememberSafePlan(runId, plan, activeSecrets = []) {
+    const safe = sanitizeDetailsTree(inspectGenerationPlan(plan), [...detailsSecrets(),...activeSecrets]);
+    safeRunPlanInspections.delete(runId); safeRunPlanInspections.set(runId,safe);
+    while (safeRunPlanInspections.size > 32) safeRunPlanInspections.delete(safeRunPlanInspections.keys().next().value);
+    return safe;
+}
+
+function detailsSecrets() {
+    const settings = extension_settings[extensionName] || {};
+    const values = input => input && typeof input === 'object' && !Array.isArray(input) ? Object.values(input) : [];
+    return [...values(settings.provider_keys), ...values(settings.custom_connection_keys), settings.linkapi_key, oai_settings.reverse_proxy].filter(value => typeof value === 'string' && value);
+}
+
+function adapterConsumesReferences(plan) {
+    return ['sillytavern-gemini-proxy','linkapi-gemini-native','host-chat-image'].includes(plan?.resolved?.transportId);
+}
+
+function sanitizeDetailsTree(value, secrets) {
+    if (typeof value === 'string') return redactLocalDetailsText(value, secrets, 102400).replace(/https?:\/\/[^\s<>"']+/giu, '[redacted URL]');
+    if (Array.isArray(value)) return value.map(item => sanitizeDetailsTree(item, secrets));
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key,item]) => [key,sanitizeDetailsTree(item,secrets)]));
+    return value;
+}
+
+function recordActualGeneration(plan, artifact = {}, id = '', labels = {}) {
+    const actual = adapterConsumesReferences(plan) ? plan : { ...plan, references: [], referenceOmissions: [...(plan.referenceOmissions || []), ...(plan.references || []).map(candidate => ({candidate,reason:'transport-not-supported'}))] };
+    const { activeSecrets = [], ...recordLabels } = labels;
+    const secrets = [...detailsSecrets(), ...activeSecrets];
+    const safe = value => sanitizeDetailsTree(value, secrets);
+    const ref = value => ({id:safe(value?.id),role:safe(value?.role),label:safe(value?.label),identityId:safe(value?.identityId)});
+    // Redact before the writer's field caps, including keys that cross a cap.
+    const safePlan = { ...actual, originArtifactId:safe(actual.originArtifactId),originRunId:safe(actual.originRunId),
+        prompt:{messageContent:safe(actual.prompt?.messageContent),sourceMessage:safe(actual.prompt?.sourceMessage)},
+        resolved:{providerId:safe(actual.resolved?.providerId),modelId:safe(actual.resolved?.modelId),modelDefinition:{label:safe(actual.resolved?.modelDefinition?.label)}},
+        options:sanitizeDetailsTree(actual.options || {},secrets), references:(actual.references || []).map(ref),
+        referenceOmissions:(actual.referenceOmissions || []).map(item=>({...ref(item.candidate || item),reason:safe(item.reason)})) };
+    return createGenerationRecord(safePlan, artifact, safe(id), sanitizeDetailsTree(recordLabels,secrets));
+}
+
+function rememberGenerationRecord(id, record) {
+    if (!id) return;
+    sessionGenerationRecords.delete(id); sessionGenerationRecords.set(id, record);
+    while (sessionGenerationRecords.size > 32) sessionGenerationRecords.delete(sessionGenerationRecords.keys().next().value);
+}
+
+function openImageDetails(originToken, opener) {
+    const origin = correctionOrigins.get(originToken);
+    if (!origin || origin.chatKey !== activeRunChatKey()) return;
+    requestDetails.open({ record: origin.record || null, artifactId: origin.artifactId, deliveryStatus: origin.destination === 'message' ? 'Saved chat attachment' : 'Gallery image', activeSecrets: detailsSecrets(), opener });
+}
+
+function openRunDetails(runId) {
+    const origin = runOrigins.get(runId);
+    if (!origin || origin.chatKey !== activeRunChatKey()) return;
+    const record = pendingGenerationRecords.get(origin.artifactId) || sessionGenerationRecords.get(origin.artifactId);
+    const run = generationCoordinator.get(runId);
+    const pending = pendingArtifacts.list().find(entry => entry.id === origin.artifactId);
+    const deliveryStatus = pending ? (pending.state === 'save-indeterminate' ? 'Save status uncertain — image retained' : 'Not saved — image retained for recovery') : run?.state === 'stale' || origin.savedToGallery ? 'Saved to Gallery; not attached' : run?.state === 'completed' ? (origin.destination === 'message' ? 'Saved chat attachment' : 'Saved to Gallery') : 'No saved image confirmed';
+    if (record) requestDetails.open({ record, artifactId: origin.artifactId, deliveryStatus, activeSecrets: detailsSecrets(), opener: document.activeElement });
+}
+
 function viewerArtifactItem(data) {
     const originToken = Object.freeze({});
     const scene = typeof data.scene === 'string' ? data.scene : '';
     correctionOrigins.set(originToken, Object.freeze({ ...data, scene, chatKey: activeRunChatKey(), contextualReferences: data.destination === 'message' || artifactChatContexts.get(data.artifactId) === activeRunChatKey() || Boolean(typeof data.source === 'string' && (getContext().chat || []).some(message => message?.extra?.media?.some(media => isCigOwnedMedia(media) && media.url === data.source))) }));
-    return { source: data.source, prompt: scene || data.displayPrompt || '', originToken };
+    return { source: data.source, prompt: projectRequestDetails({schema:1,scene:scene || data.displayPrompt || ''},{activeSecrets:detailsSecrets()}).scene, originToken };
 }
 
 function supportsCorrectionSource(settings) {
@@ -2656,7 +2749,7 @@ async function generateCurrentForCorrection({ originId }) {
 function viewGalleryImage(index, opener = document.activeElement) {
     const gallery = extension_settings[extensionName]?.gallery;
     if (!Array.isArray(gallery) || !gallery[index]) return;
-    imageViewer.open({ items: gallery.map((item, i) => viewerArtifactItem({ source: galleryImageSource(item), scene: item?.sourceMetadata?.generationRecord?.scene || item?.prompt || '', artifactId: item?.id || `gallery:legacy:${i}`, destination: 'preview-gallery', chatId: item?.chatId || null })), index, opener });
+    imageViewer.open({ items: gallery.map((item, i) => viewerArtifactItem({ source: galleryImageSource(item), record: item?.sourceMetadata?.generationRecord || null, scene: item?.sourceMetadata?.generationRecord?.scene || item?.prompt || '', artifactId: item?.id || `gallery:legacy:${i}`, destination: 'preview-gallery', chatId: item?.chatId || null })), index, opener });
 }
 
 function configureCigViewerButton(messageElement) {
@@ -2677,7 +2770,7 @@ function viewChatImage(messageElement, opener) {
         for (const [mediaIndex, media] of (Array.isArray(message?.extra?.media) ? message.extra.media : []).entries()) {
             if (!isCigOwnedMedia(media)) continue;
             if (messageId === navigation.messageId && mediaIndex === navigation.index) index = items.length;
-            items.push(viewerArtifactItem({ source: media.url, displayPrompt: typeof media.title === 'string' ? media.title : '', scene: typeof media.cig_generation_record?.scene === 'string' ? media.cig_generation_record.scene : '', artifactId: media.cig_artifact_id || media.cig_generation_record?.artifactId || `chat:legacy:${messageId}:${mediaIndex}`, destination: 'message', target: { chatId: navigation.context.chatId, messageId, messageFingerprint: getMessageFingerprint(message) }, sender: message.is_user ? `{{user}} (${name1 || 'User'})` : `{{char}} (${message.name || navigation.context.name2 || 'Character'})`, chatId: navigation.context.chatId }));
+            items.push(viewerArtifactItem({ source: media.url, record: media.cig_generation_record || null, displayPrompt: typeof media.title === 'string' ? media.title : '', scene: typeof media.cig_generation_record?.scene === 'string' ? media.cig_generation_record.scene : '', artifactId: media.cig_artifact_id || media.cig_generation_record?.artifactId || `chat:legacy:${messageId}:${mediaIndex}`, destination: 'message', target: { chatId: navigation.context.chatId, messageId, messageFingerprint: getMessageFingerprint(message) }, sender: message.is_user ? `{{user}} (${name1 || 'User'})` : `{{char}} (${message.name || navigation.context.name2 || 'Character'})`, chatId: navigation.context.chatId }));
         }
     }
     if (index < 0) return false;
@@ -2943,7 +3036,7 @@ jQuery(async () => {
     document.addEventListener('click', onCigImageArrowClick, true);
 
     eventSource.on(event_types.CHAT_CHANGED, async () => {
-        imageViewer.close(); correctionDialog.close();
+        requestDetails.close(); correctionDialog.close(); imageViewer.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
@@ -2956,7 +3049,7 @@ jQuery(async () => {
     });
 
     eventSource.on(event_types.CHAT_CREATED, async () => {
-        imageViewer.close(); correctionDialog.close();
+        requestDetails.close(); correctionDialog.close(); imageViewer.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();

@@ -2,7 +2,7 @@
 
 Turn a roleplay message or selected passage into a scene image. Configure the connection once, then use the message wand or `/proimagine` (`/proimg`, `/geminiimg`).
 
-This is the **v3 development branch**. Saved setup, global references, Gallery, run progress, explicit Retry and shared viewing and correction are implemented through M6; Details work remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
+This is the **v3 development branch**. Saved setup, global references, Gallery, run progress, explicit Retry and shared viewing, correction and request Details are implemented through M7; release acceptance remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
 
 This fork of [Elouann's original extension](https://github.com/elouannd/context-image-generation) adds LinkAPI support without changing the active Chat Completion profile. Credit for the original extension belongs to Elouann; the project uses The Unlicense. BlueOwler maintains the fork with manual direction and AI-assisted development using OpenAI Codex.
 
@@ -42,11 +42,17 @@ Settings and credentials are resolved at submit. Closing before admission sends 
 
 **Use avatar references** applies globally to character and persona avatars. Reference order is clicked speaker, active character, persona, remaining group members, then the optional previous image. Duplicates are removed and the model limit applies before image reads. Missing optional images are skipped with a notice; unknown reference support stays conservative. Scene text controls clothing, action and setting.
 
-Open a generated chat image (or its **View generated image** button) or a Gallery thumbnail in the shared viewer. Previous/Next browse the current chat or Gallery collection; Fit, zoom and Download never generate. Closing restores focus and scroll. Prompt text is optional. Use **Adjust…** for an explicit new correction; request Details remains M7.
+Open a generated chat image (or its **View generated image** button) or a Gallery thumbnail in the shared viewer. Previous/Next browse the current chat or Gallery collection; Fit, zoom and Download never generate. Closing restores focus and scroll. Prompt text is optional. Use **Adjust…** for an explicit new correction; choose **Details** for scene text, options and recorded references.
 
 Gallery is available directly, without an extras toggle. Gallery removal clears history records while preserving saved files and historical references. Appearance Memory, Story Memory, Cinematic Suggestions, per-character avatar controls and post-image Improve tools are removed. Their old settings, chat metadata and files remain inactive rollback data.
 
 If upload or chat storage fails, the existing paid image is kept in **Unsaved images** with **Save again**, **Download** and **Discard**. Save again does not generate another image. Unsaved bytes are session-only: save/download before closing or reloading. An uncertain Gallery clear offers **Restore previous Gallery history** for that session.
+
+## Details on demand
+
+Choose **Details** in the viewer or a finished/recoverable run. It shows the effective scene, connection/model, requested and dispatched options, known actual dimensions, and provider result separately from delivery. Older or unavailable facts stay **Unknown**. **Copy scene text** uses the same redacted scene shown on screen.
+
+Reference thumbnails use the bytes materialized for that request, never the current avatar as a substitute. Previews retain up to eight completed generations / 8 MiB of binary image payload and expire after ten minutes idle; exact Retry can remain available for thirty minutes. Expiry/reload shows **Preview unavailable**. **Export diagnostics** remains a separate, sanitized summary and does not export the full scene or Details record. Viewing, copying and exporting never generate.
 
 ## Credentials and troubleshooting
 

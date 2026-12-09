@@ -1,6 +1,6 @@
 # Context Image Generation v3 — Implementation Plan
 
-> Status: M6 lightweight correction is built; engineering verification is recorded in STATUS.md. M7–M8 and live host/provider acceptance remain ahead.
+> Status: M6 correction and M7 request Details are built; engineering verification is recorded in STATUS.md. M8 release/live host/provider acceptance remains ahead.
 > Date: 2026-12-08. Target branch: `codex/v3`. Target release: `3.0.0`.
 > Base: `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving its selected-passage/menu fix. `main` is still `1.7.1` (the premature v2.5 merge was reverted); see [Branching and release path](#branching-and-release-path).
 > Product owner decisions: five providers + Custom API, global host-avatar references, Preview + Gallery, removal of adjacent story tools, and all six UI concepts.
@@ -308,3 +308,7 @@ M5 implements UX-4 with a shared native-dialog viewer, chat/Gallery collection s
 ## December 9 M6 execution record
 
 M6 implements UX-5 through the common kernel, private selected-artifact authority and unchanged preservation/recovery transactions. [M6 contracts and evidence](v3/m6-correction.md) record one-shot source consent, safe legacy fallback, origin-aware delivery/dedup and isolation of unrelated chat context. Engineering verification is recorded in STATUS.md; live correction quality remains an M8 gate.
+
+## December 9 M7 execution record
+
+M7 implements UX-6: optional redacted Details/Copy, actual header dimensions where supported, explicit provider/delivery outcomes, bounded captured-reference previews with proactive expiry, and separate sanitized diagnostics. [M7 contracts and evidence](v3/m7-request-details.md) describes privacy before truncation/after credential rotation, reference identity/lifetime, legacy fallbacks and browser tests. M8 live acceptance, asset packaging and release remain open.

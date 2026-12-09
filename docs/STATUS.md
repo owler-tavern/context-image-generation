@@ -8,7 +8,7 @@ Configure once, then illustrate a message or selected passage with one click. Fi
 
 ## Current milestone
 
-M5 merged through [PR #21](https://github.com/owler-tavern/context-image-generation/pull/21), commit `32d57d8`; exact-head and post-merge CI passed 650 Node tests and 137 browser cases. M6 lightweight correction is implemented on `codex/v3-m6`: private selected origin, source-first one-shot consent, current setup/credentials, safe legacy fallback and original-preserving delivery. Its Node suite passed **654/654**; its full Chromium suite passed **162/162**. Independent three-round review found no remaining P1/P2. M7 Details components are prepared independently and await integration. M8 live acceptance/release remains ahead.
+M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generation/pull/22), commit `2c0dbca`; exact-head and post-merge CI passed 654 Node tests and 162 browser cases. M7 request Details and captured-reference previews are implemented. Its Node suite passed **669/669**; its full Chromium suite passed **180/180**. Independent three-round review found no remaining P1/P2. All six approved UI concepts are implemented; M8 live acceptance/packaging/release remains ahead.
 
 | Milestone | Status |
 | --- | --- |
@@ -20,10 +20,12 @@ M5 merged through [PR #21](https://github.com/owler-tavern/context-image-generat
 | M4 run UI/Retry | Implemented: coordinator-subscribed status, per-run Cancel, guarded session replay, explicit recapture and paid-save recovery |
 | M5 viewer | Implemented: shared chat/Gallery dialog, collection navigation, zoom/pan, validated download and focus/scroll cleanup; 650 Node / 137 browser cases passed |
 | M6 correction | Implemented: 654 Node / 162 browser cases passed |
-| M7 Details | Components prepared; integration next |
+| M7 Details | Implemented: redacted read-only facts/Copy, actual dimensions, delivery outcomes, captured previews and safe diagnostics; 669 Node / 180 browser cases passed |
 | M8 release | Live acceptance and release gates remain |
 
 ## Completed
+
+- M7 selected-artifact/run Details separates requested/dispatched/actual facts and provider/delivery outcomes. New metadata is redacted before storage caps; Copy/Viewer/diagnostics use safe projections. Actual-reference previews retain bounded private bytes with proactive expiry and no changed-avatar substitution. See [M7 contracts](v3/m7-request-details.md).
 
 - M6 correction uses the common kernel, private source authority, exact delivery/target identity and source-first consent. Legacy fallback never invents a prompt; repeated foreign Gallery corrections cannot inherit ambient avatars/descriptions. See [M6 contracts](v3/m6-correction.md).
 
@@ -46,6 +48,8 @@ M5 merged through [PR #21](https://github.com/owler-tavern/context-image-generat
 
 ## Verification
 
+- M7 full milestone suites: **669 Node tests and 180 Chromium browser cases passed**. Eighteen M7 browser cases cover read-only actions, redaction/storage rotation and field caps, actual dimensions, truthful delivery, captured previews/expiry/reload, identity collisions and modal/copy lifecycle; responsive screenshots were inspected. Independent final scoped review found no remaining P1/P2; exact-head and post-merge CI are tracked in the milestone PR.
+
 - M6 full milestone suite: **654 Node tests and 162 Chromium browser cases passed**. Nine dialog and sixteen real-index correction cases cover explicit intent, source consent/order, legacy/Preview origins, current credentials, changed-target recovery, confirmation cancellation, repeated foreign-origin isolation, distinct delivery and persistence recovery. CI for the exact PR commit gates merge; live correction quality remains unverified.
 
 - M5 full suites: **650 Node tests and 137 Chromium browser cases passed**. The removed old popup mock accounts for one fewer Node case; 20 real-browser viewer cases cover the replacement, including native keyboard wrap, chat focus/scroll, media/URL cleanup and external native close. Independent scoped review found no remaining P1/P2; publication CI is tracked in the milestone PR.
@@ -58,7 +62,7 @@ M5 merged through [PR #21](https://github.com/owler-tavern/context-image-generat
 
 ## Open release gates and limits
 
-- M7–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
+- M8 release acceptance remains ahead. The manifest stays at its current version until the planned v3 release.
 - LinkAPI gateway support for separate native system instructions remains unverified; retain the working shape. Browser destination checks cannot establish DNS-aware backend egress policy. Actual installed host version, persistence, CORS, output dimensions/likeness, touch and quality acceptance remain unverified.
 - Planning PNG clone footprint remains unresolved before main merge; no external asset upload/history rewrite occurred.
 - Unsaved paid-image bytes and unconfirmed Gallery restore history are session-only. Other host clients are outside this extension's write fences. Media payload limits do not cap total browser heap/decoded pixels.
@@ -73,7 +77,7 @@ M5 merged through [PR #21](https://github.com/owler-tavern/context-image-generat
 
 ## Next action
 
-Integrate M7 read-only request Details and actual-reference previews with bounded private retention, sanitized copy and separate diagnostics.
+Complete M8 live host/provider/device acceptance and resolve planning-asset clone footprint before packaging/version 3.0.0 and any main merge. Paid live calls require an explicitly authorized smoke-test session.
 
 ---
 
