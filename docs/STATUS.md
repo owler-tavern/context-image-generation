@@ -61,6 +61,7 @@ M1a review follow-up after merging [PR #13](https://github.com/owler-tavern/cont
 - Installed extension/host binaries and original local audit file are unchanged. Release manifest still says 2.5.0; v3.0.0 is the target, not a shipped release.
 
 ## Decisions
+- Additional M3 requirement: automatically discover/cache new model catalog entries without auto-selection, automatic generation or paid probes. Google/OpenRouter static catalogs still need replacement; the 24-hour freshness interval is a proposed default in the discovery policy.
 - Sarath, 2026-12-09: main upgrades directly from 1.7.1 to 3.0.0 at M8; v2.5 remains separate until eventual deprecation.
 - Sarath, 2026-12-09: detect allowlisted raster MIME from bytes for missing/generic/mislabelled supported raster types; reject active/unsupported content.
 - Sarath, 2026-12-09: Custom API generation response limits are 48 MiB success JSON / 64 KiB error, with strict decoding and no raw-body error disclosure.
