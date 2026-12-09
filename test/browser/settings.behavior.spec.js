@@ -40,7 +40,7 @@ test('incomplete readiness stays advisory and connection editing has working foc
   await expect(page.locator('#cig_setup_status')).toHaveAttribute('aria-live', 'polite');
   await expect(page.locator('#cig_setup_status')).not.toContainText(/connected|online/i);
   await expect(page.locator('#cig_setup_fix')).toHaveText('Add key');
-  await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('aria-label', /Setup incomplete/);
+  await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('aria-label', /Connection incomplete/);
   await page.locator('#cig_edit_connection').click();
   await expect(page.locator('#cig_connection_editor')).toBeVisible();
   await expect(page.locator('#cig_connection_preset')).toBeFocused();

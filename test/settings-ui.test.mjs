@@ -153,20 +153,20 @@ test('projects visible and accessible Setup tab status for readiness and runtime
     assert.equal(typeof settingsUi.projectSetupTabStatus, 'function');
     assert.deepEqual(settingsUi.projectSetupTabStatus({ state: 'needs-key', label: 'Add your API key' }, ''), {
         state: 'incomplete',
-        text: 'Setup incomplete',
+        text: 'Connection incomplete',
         icon: 'fa-triangle-exclamation',
-        accessibleLabel: 'Setup incomplete: Add your API key',
+        accessibleLabel: 'Connection incomplete: Add your API key',
     });
     assert.deepEqual(settingsUi.projectSetupTabStatus({ state: 'ready', label: 'Ready to generate' }, 'Provider model discovery: Try again.'), {
         state: 'issue',
-        text: 'Setup issue',
+        text: 'Connection issue',
         icon: 'fa-circle-exclamation',
-        accessibleLabel: 'Setup issue: Provider model discovery: Try again.',
+        accessibleLabel: 'Connection issue: Provider model discovery: Try again.',
     });
     assert.deepEqual(settingsUi.projectSetupTabStatus({ state: 'ready', label: 'Ready to generate' }, ''), {
         state: 'ready',
         text: '',
         icon: '',
-        accessibleLabel: 'Setup',
+        accessibleLabel: 'Connection',
     });
 });
