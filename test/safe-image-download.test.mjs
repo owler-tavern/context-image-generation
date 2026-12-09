@@ -19,10 +19,10 @@ test('safe image download accepts HTTPS images and forwards AbortSignal', async 
     let signal;
     const result = await downloadImageData('https://images.example/a.png', {
         signal: (signal = new AbortController().signal),
-        fetchImpl: async (_url, options) => { assert.equal(typeof options.signal?.aborted, 'boolean'); return response(new Uint8Array([1, 2, 3]).buffer); },
+        fetchImpl: async (_url, options) => { assert.equal(typeof options.signal?.aborted, 'boolean'); assert.equal(options.credentials, 'omit'); assert.equal(options.referrerPolicy, 'no-referrer'); return response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]).buffer); },
     });
     assert.equal(result.mimeType, 'image/png');
-    assert.equal(result.bytes, 3);
+    assert.equal(result.bytes, 8);
 });
 
 test('safe image download checks abort before decoding a data URL', async () => {
@@ -32,11 +32,11 @@ test('safe image download checks abort before decoding a data URL', async () => 
 });
 
 test('safe image downloader does not independently accept data URLs', async () => {
-    await assert.rejects(downloadImageData('data:image/png;base64,aGVsbG8='), /HTTPS|data|decoder/i);
+    await assert.rejects(downloadImageData('data:image/png;base64,aGVsbG8='), /Invalid returned image URL/i);
 });
 
 test('safe image download rejects non-HTTPS URLs, non-images, and oversized responses', async () => {
-    await assert.rejects(downloadImageData('http://images.example/a.png'), /HTTPS/);
+    await assert.rejects(downloadImageData('http://images.example/a.png'), /Invalid returned image URL/);
     await assert.rejects(downloadImageData('https://images.example/a.txt', { fetchImpl: async () => response(new ArrayBuffer(1), { 'content-type': 'text/plain' }) }), /image content/);
     await assert.rejects(downloadImageData('https://images.example/a.png', { maxBytes: 2, fetchImpl: async () => response(new Uint8Array([1, 2, 3]).buffer) }), /size limit/);
 });
@@ -50,10 +50,18 @@ test('safe image download follows only bounded HTTPS redirects', async () => {
     assert.equal(calls, 2);
 });
 
-test('safe image download aborts a fetch that exceeds its timeout', async () => {
-    const pending = downloadImageData('https://images.example/slow.png', { timeoutMs: 5, fetchImpl: async () => new Promise(() => {}) });
-    const result = await Promise.race([pending.then(() => null, (error) => error), new Promise((resolve) => setTimeout(() => resolve(new Error('test timeout')), 50))]);
-    assert.equal(result?.name, 'AbortError');
+test('safe image download has no automatic timeout and can cancel a stalled fetch', async () => {
+    const originalSetTimeout = globalThis.setTimeout;
+    const timers = [];
+    const controller = new AbortController();
+    globalThis.setTimeout = (...args) => { timers.push(args[1]); return originalSetTimeout(...args); };
+    try {
+        const pending = downloadImageData('https://images.example/slow.png', { signal: controller.signal, timeoutMs: 5, fetchImpl: () => new Promise(() => {}) });
+        await Promise.resolve();
+        assert.deepEqual(timers, []);
+        controller.abort();
+        await assert.rejects(pending, { name: 'AbortError' });
+    } finally { globalThis.setTimeout = originalSetTimeout; }
 });
 
 test('safe image download enforces the byte cap while reading a streaming body', async () => {
