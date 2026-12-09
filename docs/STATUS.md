@@ -8,7 +8,7 @@ Configure once, then illustrate a message or selected passage with one click. Fi
 
 ## Current milestone
 
-M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generation/pull/20), commit `5ce8464`; exact-head and post-merge CI passed **651 Node tests and 117 browser cases**. M5 shared chat/Gallery viewer is being implemented on `codex/v3-m5`: native accessible dialog, validated local-image reads, collection navigation, zoom/pan and download. Focused viewer checks passed and independent scoped review found no remaining P1/P2. The final browser suite passed **137/137**, and the Node suite passed **650/650**; M6–M8 remain ahead.
+M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generation/pull/20), commit `5ce8464`; exact-head and post-merge CI passed **651 Node tests and 117 browser cases**. M5 shared chat/Gallery viewer is implemented: native accessible dialog, validated local-image reads, collection navigation, zoom/pan and download. Focused viewer checks passed and independent scoped review found no remaining P1/P2. The final browser suite passed **137/137**, and the Node suite passed **650/650**; M6–M8 remain ahead.
 
 | Milestone | Status |
 | --- | --- |
@@ -42,7 +42,7 @@ M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generat
 
 ## Verification
 
-- M5 full suites: **650 Node tests and 137 Chromium browser cases passed**. The removed old popup mock accounts for one fewer Node case; 20 real-browser viewer cases cover the replacement, including native keyboard wrap, chat focus/scroll, media/URL cleanup and external native close. Independent scoped review found no remaining P1/P2; final CI gates publication.
+- M5 full suites: **650 Node tests and 137 Chromium browser cases passed**. The removed old popup mock accounts for one fewer Node case; 20 real-browser viewer cases cover the replacement, including native keyboard wrap, chat focus/scroll, media/URL cleanup and external native close. Independent scoped review found no remaining P1/P2; publication CI is tracked in the milestone PR.
 
 - M4 full local Node suite: **651 passed**, no failures/skips. Obsolete feature suites were removed with their implementations; retained persistence, security, decoding, admission and coordinator behavior remains covered.
 - M4 full local Chromium suite: **116 passed**, including real-entry generation, cancellation/stale/save recovery, safe media, legacy inertness, catalog/auth/route races, preference round trips, group references and live opt-out. The final UI/teardown slice passed 9/9; CI runs all 117 cases. M4 adds exact focused-scene replay, duplicate clicks, current/rotated keys, changed target/route/reference review, expiry/reload, cache fallback, queue/active cancellation, safe saving and teardown.
@@ -67,7 +67,7 @@ M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generat
 
 ## Next action
 
-Finish exact-head M5 CI and merge into codex/v3, then implement M6 lightweight correction through the common kernel; preserve originals and explicit one-shot image-reference consent.
+Implement M6 lightweight correction through the common kernel; preserve originals and explicit one-shot image-reference consent.
 
 ---
 
