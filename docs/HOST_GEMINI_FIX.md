@@ -11,10 +11,10 @@ From this extension directory, substitute your actual host directory:
 ```powershell
 node scripts/patch-sillytavern-gemini.mjs --host-root '<SillyTavern directory>'
 node scripts/patch-sillytavern-gemini.mjs --host-root '<SillyTavern directory>' --apply
-node scripts/verify-sillytavern-gemini.mjs --host-root '<SillyTavern directory>'
+node scripts/verify-sillytavern-gemini.mjs --host-root '<SillyTavern directory>' --trust-host-source
 ```
 
-The first command checks without writing. Applying creates an original-file backup under the OS temporary directory and prints its path. The patch is idempotent and rejects unfamiliar host mappings. Restart SillyTavern after application. To undo, stop the host and restore the printed backup only if no later host changes need preserving.
+The verifier executes trusted host JavaScript with your user privileges; `node:vm` is not a security sandbox. Use `--trust-host-source` only for a host source tree you trust. The first command checks without writing. Applying creates an original-file backup under the OS temporary directory and prints its path. The patch is idempotent and rejects unfamiliar host mappings. Restart SillyTavern after application. To undo, stop the host and restore the printed backup only if no later host changes need preserving.
 
 Host updates can replace the correction. Rerun the verifier after updates; do not blindly restore an old host file over a newer release. Installing/updating this extension does not automatically modify host code.
 

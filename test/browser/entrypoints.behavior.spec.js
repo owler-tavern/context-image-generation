@@ -29,3 +29,20 @@ test('registered slash command and aliases generate once through the real entry 
   expect(host.errors).toEqual([]);
   expect(host.unexpected).toEqual([]);
 });
+
+
+test('startup removes legacy post-image surfaces without adding them to ordinary chat', async ({ page, context }) => {
+  await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+    for (const name of ['cig_visible_canon', 'cig_scene_inspection', 'cig_continuity_shelf']) {
+      const node = document.createElement('div'); node.className = name; document.querySelector('.mes').append(node);
+    }
+    window.legacySurfacesSeeded = true;
+  }));
+  const host = await installHost({ page, context });
+  await host.load();
+  expect(await page.evaluate(() => window.legacySurfacesSeeded)).toBe(true);
+  await expect(page.locator('.cig_visible_canon, .cig_scene_inspection, .cig_continuity_shelf')).toHaveCount(0);
+  expect(host.providerCalls).toHaveLength(0);
+  expect(host.unexpected).toEqual([]);
+  expect(host.errors).toEqual([]);
+});

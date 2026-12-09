@@ -3,7 +3,8 @@
  * Offline regression harness for SillyTavern's installed Gemini endpoint.
  *
  * It loads the host's real prompt converter and MakerSuite handler into a VM,
- * replaces only fetch with a local recorder, and never reads credentials.
+ * replaces fetch with a local recorder. The VM is not a security sandbox;
+ * execute only host source you trust.
  */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -13,8 +14,12 @@ import { buildGeminiProxyRequest } from '../lib/providers/gemini-proxy.js';
 
 const argv = process.argv.slice(2);
 const hostRootIndex = argv.indexOf('--host-root');
-if (hostRootIndex === -1 || !argv[hostRootIndex + 1] || argv.some(arg => arg === '--help' || arg === '-h')) {
-    console.error('Usage: node scripts/verify-sillytavern-gemini.mjs --host-root <SillyTavern-root>');
+if (hostRootIndex === -1 || !argv[hostRootIndex + 1] || argv[hostRootIndex + 1].startsWith('-') || argv.some(arg => arg === '--help' || arg === '-h')) {
+    console.error('Usage: node scripts/verify-sillytavern-gemini.mjs --host-root <SillyTavern-root> --trust-host-source');
+    console.error('Only use trusted host source: node:vm is not a security sandbox. Stubbed API calls do not guarantee safety.');
+    process.exitCode = 2;
+} else if (!argv.includes('--trust-host-source')) {
+    console.error('Refusing to read or execute host source without --trust-host-source. node:vm is not a security sandbox.');
     process.exitCode = 2;
 } else {
     await main(path.resolve(argv[hostRootIndex + 1]));

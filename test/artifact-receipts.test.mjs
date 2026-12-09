@@ -98,3 +98,15 @@ test('shared host reader limits endpoints and preserves captured JSON filenames'
     assert.deepEqual(await readHostArtifactJson({ endpoint: '/api/chats/get', body: { avatar_url: '../x', file_name: 'safe' }, fetchImpl, getHeaders: headers }), { status: 'indeterminate' });
     assert.equal(calls, 1);
 });
+
+
+test('scene confirmation is reported only when the same message receipt includes the expected state', async () => {
+    const state = { schema: 1, sceneFacts: { location: 'forest' } };
+    const base = { kind: 'message', id, url, target, chat, getHeaders: headers, expectedSceneState: state };
+    const matching = await verifyArtifactReceipt({ ...base, fetchImpl: async () => response([{ chat_metadata: { contextImageGenerationStoryState: state } }, message]) });
+    assert.deepEqual(matching, { status: 'confirmed', sceneStateConfirmed: true });
+    const absent = await verifyArtifactReceipt({ ...base, fetchImpl: async () => response([{}, message]) });
+    assert.deepEqual(absent, { status: 'confirmed', sceneStateConfirmed: false });
+    const different = await verifyArtifactReceipt({ ...base, fetchImpl: async () => response([{ chat_metadata: { contextImageGenerationStoryState: { schema: 1 } } }, message]) });
+    assert.deepEqual(different, { status: 'confirmed', sceneStateConfirmed: false });
+});

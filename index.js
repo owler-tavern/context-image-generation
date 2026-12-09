@@ -1,7 +1,12 @@
+import { scenePendingRecordKey, findScenePendingRecord, queueScenePendingRecord, removeScenePendingRecord } from './lib/scene-generation/scene-pending-records.js';
+import { readHostImage } from './lib/scene-generation/host-images.js';
+import { createHostImageViews } from './lib/ui/host-image-views.js';
+import { createScenePersistenceRetries } from './lib/scene-generation/persistence-retries.js';
+import { createDiagnosticLogger } from './lib/ui/diagnostic-logger.js';
 import { createTextNotifications } from './lib/ui/text-notifications.js';
 import { projectGenerationSettings } from './lib/scene-generation/settings-projection.js';
 import { ownValue, isSafeMapKey } from './lib/providers/safe-map.js';
-import { createPersistenceFence } from './lib/scene-generation/persistence-fence.js';
+import { createPersistenceFence, createKeyedPersistenceFence } from './lib/scene-generation/persistence-fence.js';
 import { createPendingArtifactStore } from './lib/scene-generation/pending-artifacts.js';
 import { createSaveRecoveryController } from './lib/scene-generation/save-recovery.js';
 import { verifyArtifactReceipt, validateArtifactFilePath, readHostArtifactJson } from './lib/scene-generation/artifact-receipts.js';
@@ -96,7 +101,7 @@ import { runClearGalleryPreservingLooks } from './lib/rp/appearance-migration.js
 import { buildVisibleCanonMediaArtifactId, linkVisibleCanonGalleryArtifact, linkVisibleCanonMediaArtifact } from './lib/rp/visible-canon.js';
 import { createVisibleCanonPendingState, finalizeVisibleCanonPendingReplay, queueVisibleCanonPending, reconcileVisibleCanonPendingLink, resumeVisibleCanonPending, splitVisibleCanonPendingByChat } from './lib/rp/visible-canon-persistence.js';
 import { buildAppearanceTruths, buildContinuityReferenceCandidates, projectContinuityShelf } from './lib/rp/continuity-shelf.js';
-import { buildSceneGenerationSnapshot, createSceneArtifactMetadata, createSceneStatePending, persistAcceptedSceneState, sceneStatePendingKey, SCENE_STATE_METADATA_KEY } from './lib/rp/scene-generation.js';
+import { buildSceneGenerationSnapshot, createSceneArtifactMetadata, createSceneStatePending, persistAcceptedSceneState, SCENE_STATE_METADATA_KEY } from './lib/rp/scene-generation.js';
 import { saveGroupChat } from '../../../group-chats.js';
 import { renderCastCorrectionControls, CAST_CORRECTION_SETTINGS_CSS } from './lib/rp/cast-settings-ui.js';
 import { projectReferenceReadiness, renderReferenceReadiness, REFERENCE_READINESS_CSS } from './lib/rp/reference-readiness.js';
@@ -106,6 +111,7 @@ import { createOptionalFeatureLifecycle } from './lib/optional-feature-lifecycle
 
 const extensionName = 'context-image-generation';
 const toastr = createTextNotifications(globalThis.toastr);
+const debugLog = createDiagnosticLogger({ enabled: () => extension_settings[extensionName]?.debug_logging === true });
 const extensionFolderPath = `scripts/extensions/third-party/${extensionName}`;
 const STORY_MEMORY_SETTINGS_KEY = 'story_memory';
 const CINEMATIC_AUTOMATION_KEY = 'cinematicAutomation';
@@ -169,6 +175,7 @@ function extraStoryToolEnabled(name) {
 }
 
 const defaultSettings = {
+    debug_logging: false,
     provider: 'makersuite',
     model: 'gemini-2.5-flash-image',
     linkapi_key: '',
@@ -235,7 +242,16 @@ generationCoordinator.subscribe(() => {
     updateGenerationCancellationControl();
 });
 const pendingArtifacts = createPendingArtifactStore();
+const galleryImageDisposers = new WeakMap();
+const galleryImageViews = createHostImageViews({ read: (item, { signal }) => readHostImage(galleryImageSource(item), { kind: 'gallery', signal }) });
 const enqueueGalleryWrite = createPersistenceFence();
+const enqueueChatWrite = createKeyedPersistenceFence();
+const sceneRetryEntries = new Map();
+const sceneStateRetries = createScenePersistenceRetries({
+    attempt: attemptPendingSceneState,
+    onCapacity: () => toastr.info('Automatic chat-save retry capacity reached. Pending data is kept. Use Retry pending chat saves to retry explicitly.', 'Context Image Generation'),
+    onExhausted: () => { debugLog.warn('scene-retry-exhausted'); toastr.info('Chat save confirmation could not finish. Pending data is kept. Use Retry pending chat saves in Troubleshooting to try again.', 'Context Image Generation'); },
+});
 const saveRecovery = createSaveRecoveryController({
     store: pendingArtifacts,
     onIndeterminate: () => toastr.info('The host has not confirmed the save yet. Your image is kept in Unsaved images; you can download it now.', 'Context Image Generation'),
@@ -244,7 +260,9 @@ pendingArtifacts.subscribe(() => renderPendingArtifacts());
 window.addEventListener('beforeunload', event => {
     if (pendingArtifacts.hasRetained()) { event.preventDefault(); event.returnValue = ''; }
 });
-window.addEventListener('pagehide', event => { if (!event.persisted) pendingArtifacts.clear(); });
+window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); } });
+
+window.addEventListener('pagehide', event => { if (!event.persisted) { sceneStateRetries.dispose(); sceneRetryEntries.clear(); } });
 
 function renderPendingArtifacts() {
     const entries = pendingArtifacts.list().filter(entry => entry.state !== 'reserved');
@@ -348,11 +366,12 @@ function showGenerationError(error, operation = 'Image generation') {
             providerId: settings.provider || 'unknown',
             modelId: settings.model,
         });
+    if (normalized.code === 'MODEL_CATALOG_CAPACITY') { toastr.warning(normalized.userMessage, 'Context Image Generation'); return; }
     if (normalized.category === 'cancelled') {
         toastr.info(normalized.userMessage, 'Context Image Generation');
         return;
     }
-    console.error(`[${extensionName}] ${operation} error:`, getSafeProviderErrorLogFields(normalized));
+    debugLog.error('generation-failed', getSafeProviderErrorLogFields(normalized));
     setSetupRuntimeIssue(normalized, operation);
     toastr.error(normalized.userMessage, 'Context Image Generation');
 }
@@ -602,12 +621,7 @@ async function requestOpenAiImages({ apiKey, model, prompt, size, baseUrl, provi
             status: response.status,
             responseText: errorText,
         });
-        console.error(`[${extensionName}] OpenAI Images error:`, {
-            status: providerError.status,
-            providerId: providerError.providerId,
-            modelId: providerError.modelId,
-            technicalMessage: providerError.technicalMessage,
-        });
+        debugLog.error('openai-failed', getSafeProviderErrorLogFields(providerError));
         throw providerError;
     }
 
@@ -666,10 +680,10 @@ async function fetchManagedProviderModels() {
             currentProviderId,
             currentConnection: getCustomConnection(currentSettings, providerId),
         })) return;
-        setProviderDiscoveryState(currentSettings, providerId, result);
         setProviderModelRecords(currentSettings, providerId, customConnection
             ? mergeCustomDiscoveryModelRecords(getProviderModelEntries(currentSettings, providerId), result, customConnection)
             : mergeDiscoveryModelRecords(getProviderModelEntries(currentSettings, providerId), result, providerId));
+        setProviderDiscoveryState(currentSettings, providerId, result);
         updateModelDropdown();
         renderModelManager();
         saveSettingsDebounced();
@@ -682,6 +696,7 @@ async function fetchManagedProviderModels() {
             toastr[outcome.level](outcome.message, 'Context Image Generation');
         }
     } catch (error) {
+        if (error?.code === 'MODEL_CATALOG_CAPACITY') { showGenerationError(error); return; }
         setSetupRuntimeIssue(error, 'Provider model discovery');
         const safeError = normalizeProviderError(error, { providerId, modelId: settings.model });
         toastr.error(`${safeError.userMessage} Your current model list was kept.`, 'Context Image Generation');
@@ -903,8 +918,8 @@ async function testCustomConnectionFromEditor() {
         const mergedModels = mergeCustomDiscoveryModelRecords(
             getProviderModelEntries(currentSettings, connection.id), result, connection,
         );
-        setProviderDiscoveryState(currentSettings, connection.id, result);
         setProviderModelRecords(currentSettings, connection.id, mergedModels);
+        setProviderDiscoveryState(currentSettings, connection.id, result);
         if (!result.warning || result.warning.code === 'DISCOVERY_EMPTY') {
             toastr.success(getCustomCatalogRefreshMessage(result.models), 'Context Image Generation');
         } else toastr.warning(result.warning.userMessage, 'Context Image Generation');
@@ -913,6 +928,8 @@ async function testCustomConnectionFromEditor() {
         refreshManagedModels();
         renderCustomConnectionEditor();
         saveSettingsDebounced();
+    } catch (error) {
+        showGenerationError(error, 'Refresh custom models');
     } finally {
         setBusyState(control, false);
     }
@@ -1345,7 +1362,7 @@ function schedulePendingRecovery() {
             await resumePendingVisibleCanonLinks();
             await resumePendingSceneState();
         } catch (error) {
-            console.warn(`[${extensionName}] Deferred recovery could not complete.`, error);
+            debugLog.warn('recovery-deferred');
         }
     };
     if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
@@ -1470,6 +1487,7 @@ async function loadSettings() {
     $('#cig_thinking_level').val(extension_settings[extensionName].thinking_level);
     $('#cig_use_google_search').prop('checked', extension_settings[extensionName].use_google_search);
     $('#cig_use_avatars').prop('checked', extension_settings[extensionName].use_avatars);
+    $('#cig_debug_logging').prop('checked', extension_settings[extensionName].debug_logging === true);
     $('#cig_include_descriptions').prop('checked', extension_settings[extensionName].include_descriptions);
     $('#cig_use_previous_image').prop('checked', extension_settings[extensionName].use_previous_image);
     $('#cig_system_instruction').val(extension_settings[extensionName].system_instruction);
@@ -1644,16 +1662,11 @@ function updateSizeDropdown(imageSizeOptions, selectedValue = extension_settings
 async function materializeCapturedAvatarSource(source, signal) {
     if (!source?.url) return null;
     try {
-        const response = await fetch(source.url, { signal });
-        if (!response.ok) return null;
-        const blob = await response.blob();
-        const base64 = await getBase64Async(blob);
-        const parts = base64.split(',');
-        const mimeType = parts[0]?.match(/data:([^;]+)/)?.[1] || 'image/png';
-        return { mimeType, data: parts[1] || base64, role: source.role, name: source.name };
+        const artifact = await readHostImage(source.url, { kind: 'avatar', signal });
+        return { mimeType: artifact.mimeType, data: artifact.imageData, role: source.role, name: source.name };
     } catch (error) {
         if (error?.name === 'AbortError') throw error;
-        console.warn(`[${extensionName}] Error fetching captured avatar:`, error);
+        debugLog.warn('avatar-unavailable');
         return null;
     }
 }
@@ -1966,7 +1979,7 @@ const referenceContributorPipeline = createReferenceContributorPipeline(createCa
         getCharacterAvatar: (identityId, signal) => materializeCapturedAvatarSource(input.assetSources?.[identityId], signal),
         getUserAvatar: (identityId, signal) => materializeCapturedAvatarSource(input.assetSources?.[identityId], signal),
     }),
-    materializePreviousImage: (item) => galleryItemToDataUrl(item),
+    materializePreviousImage: (item, context = {}) => galleryItemToDataUrl(item, context.signal),
     resolveSavedAppearance: (input) => captureCanonForGeneration(input).canonSnapshot,
 }));
 
@@ -2149,9 +2162,7 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
                             },
                         },
                     });
-                    void enqueueGalleryWrite(() => saveSettings()).catch(() => {
-                        toastr.info('Connection verification could not be saved.', 'Context Image Generation');
-                    });
+                    void enqueueGalleryWrite(saveSettings).catch(reportDeferredConnectionSettingsFailure);
                     renderCustomConnectionEditor();
                 }
         }
@@ -2200,31 +2211,26 @@ const sceneGenerationKernel = createSceneGenerationKernel({
         deliver: (id, perform, options) => saveRecovery.deliver(id, perform, options),
     },
 });
-// Resolve the <img> src for a gallery item. Supports new file-based items ({url})
-// and legacy base64 items ({imageData}) so pre-existing galleries keep working.
-function galleryItemSrc(item) {
-    if (item.url) return item.url;
-    if (item.imageData) return `data:image/png;base64,${item.imageData}`;
-    return '';
+function galleryImageSource(item) {
+    return item?.url || { imageData: item?.imageData, ...(item?.mimeType ? { mimeType: item.mimeType } : {}) };
 }
 
-// Get a base64 data URL for a gallery item (used for the "previous image"
-// reference, which must be sent inline). Fetches the file for file-based items.
-async function galleryItemToDataUrl(item) {
+function bindGalleryImage(img, item, { group = 'gallery', forceVisible = false } = {}) {
+    const dispose = galleryImageViews.bind(img, item, { group, forceVisible });
+    galleryImageDisposers.set(img, dispose);
+    return dispose;
+}
+
+async function galleryItemToDataUrl(item, signal) {
     if (!item) return null;
-    if (item.imageData) return `data:image/png;base64,${item.imageData}`;
-    if (item.url) {
-        try {
-            const resp = await fetch(item.url);
-            if (!resp.ok) return null;
-            const blob = await resp.blob();
-            return await getBase64Async(blob);
-        } catch (error) {
-            console.warn(`[${extensionName}] Failed to load previous image for reference:`, error);
-            return null;
-        }
+    try {
+        const artifact = await readHostImage(galleryImageSource(item), { kind: 'gallery', signal });
+        return `data:${artifact.mimeType};base64,${artifact.imageData}`;
+    } catch (error) {
+        if (error?.name === 'AbortError') throw error;
+        debugLog.warn('previous-image-unavailable');
+        return null;
     }
-    return null;
 }
 
 async function addToGallery(imageData, prompt, messageId = null, existingPath = null, sourceMetadata = undefined) {
@@ -2245,7 +2251,7 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
         try {
             url = validateArtifactFilePath(await saveBase64AsFile(imageData, extensionName, `cig_gallery_${Date.now()}`, rasterFileExtension(sourceMetadata?.mimeType)));
         } catch (error) {
-            console.error(`[${extensionName}] Failed to save gallery image:`, error);
+            debugLog.error('gallery-save-failed');
             throw error;
         }
     }
@@ -2296,12 +2302,12 @@ function createGalleryTile(item, index) {
     const preview = $('<button type="button" class="cig_gallery_preview" aria-label="View generated image">')
         .attr('data-index', index)
         .attr('title', 'View generated image');
-    $('<img>').attr({
-        src: galleryItemSrc(item),
+    const image = $('<img>').attr({
         alt: item.prompt ? `Generated image: ${item.prompt}` : 'Generated image',
         loading: 'lazy',
         decoding: 'async',
     }).appendTo(preview);
+    bindGalleryImage(image[0], item);
     preview.appendTo(thumb);
     const overlay = $('<div class="cig_gallery_item_overlay"></div>');
     $('<button type="button" class="cig_gallery_action cig_gallery_remember" title="Remember this look" aria-label="Remember this look">')
@@ -2341,6 +2347,7 @@ function removeGalleryTile(index) {
         galleryRenderState.markDirty();
         return false;
     }
+    tile.find('img').each((_index, img) => galleryImageDisposers.get(img)?.());
     tile.remove();
     const gallery = extension_settings[extensionName]?.gallery || [];
     $('#cig_gallery_empty').toggle(gallery.length === 0);
@@ -2349,6 +2356,7 @@ function removeGalleryTile(index) {
 }
 
 function renderGallery() {
+    galleryImageViews.clear('gallery');
     const visible = extraStoryToolEnabled('gallery') || hasRecoveryImages();
     $('#cig_gallery').prop('hidden', !visible);
     if (!visible) return;
@@ -2647,27 +2655,114 @@ function normalizeScenePendingStore(value) {
 
 function queueScenePending(value, entry) {
     const store = normalizeScenePendingStore(value);
-    const key = sceneStatePendingKey(entry);
-    if (key) store.pending[key] = cloneSnapshot(entry);
-    return store;
+    const next = queueScenePendingRecord(store, entry);
+    if (!next) throw new Error('The pending scene target could not be confirmed.');
+    return next;
 }
 
 function removeScenePending(value, entry) {
     const store = normalizeScenePendingStore(value);
-    delete store.pending[sceneStatePendingKey(entry)];
-    return store;
+    return removeScenePendingRecord(store, entry) || store;
 }
 
-function scheduleSceneStatePendingRetry() {
-    setTimeout(() => { void resumePendingSceneState(); }, 1500);
+function currentSceneRetryCapture(entry) {
+    const context = getContext();
+    if (String(entry?.chatId || '') !== String(context.chatId || '') || !entry?.target?.requestBody) return null;
+    if (!validateMessageTarget({ target: entry.target, currentChatId: context.chatId, currentChat: context.chat }).safe) return null;
+    const groupId = context.groupId || null;
+    if ((entry.target.groupId || null) !== groupId) return null;
+    const expected = groupId ? { id: context.chatId } : { avatar_url: context.characters?.[context.characterId]?.avatar, file_name: context.chatId };
+    const body = entry.target.requestBody;
+    if (Object.keys(body).length !== Object.keys(expected).length || !Object.keys(expected).every(key => typeof expected[key] === 'string' && Object.hasOwn(body, key) && body[key] === expected[key])) return null;
+    return { chatId: context.chatId, epoch: chatLifecycleEpoch.capture(), groupId, requestBody: expected };
 }
+
+function chatPersistenceKey(identity) {
+    return JSON.stringify(identity.groupId ? ['group', String(identity.groupId), identity.requestBody?.id] : ['character', identity.requestBody?.avatar_url, identity.requestBody?.file_name]);
+}
+
+function scheduleSceneStatePendingRetry(entry, { reset = false } = {}) {
+    if (!entry) return false;
+    try { if (JSON.stringify(entry).length > 64 * 1024) return false; } catch { return false; }
+    const capture = currentSceneRetryCapture(entry);
+    if (!capture) return false;
+    const key = chatPersistenceKey(capture);
+    const previous = sceneRetryEntries.get(key);
+    const changed = previous && !findScenePendingRecord(extension_settings[extensionName]?.scene_state_pending, previous.expected);
+    const admitted = reset || changed ? sceneStateRetries.reset(key) : sceneStateRetries.schedule(key);
+    if (admitted && (!previous || reset || changed)) sceneRetryEntries.set(key, { expected: cloneSnapshot(entry), capture });
+    return admitted;
+}
+
+async function attemptPendingSceneState(key) {
+    const record = sceneRetryEntries.get(key);
+    if (!record) return { status: 'nothing-to-do' };
+    const outcome = await enqueueChatWrite(key, async () => {
+        const settings = extension_settings[extensionName];
+        const found = findScenePendingRecord(settings.scene_state_pending, record.expected);
+        if (!found) return { status: 'stale' };
+        const entry = { ...cloneSnapshot(found.entry), epoch: record.capture.epoch };
+        const activeScene = chat_metadata[SCENE_STATE_METADATA_KEY];
+        const currentState = JSON.stringify(activeScene ?? null);
+        if (activeScene && currentState !== JSON.stringify(entry.state)
+            && (!Object.hasOwn(entry, 'baselineState') || currentState !== JSON.stringify(entry.baselineState))) return { status: 'stale' };
+        const isCurrent = () => chatCaptureIsCurrent(record.capture) && Boolean(currentSceneRetryCapture(entry))
+            && (record.completed || Boolean(findScenePendingRecord(settings.scene_state_pending, record.expected)));
+        if (!isCurrent()) return { status: 'stale' };
+        return persistAcceptedSceneState({
+            pending: entry, isCurrent,
+            getState: () => chat_metadata[SCENE_STATE_METADATA_KEY],
+            setState: state => { chat_metadata[SCENE_STATE_METADATA_KEY] = cloneSnapshot(state); },
+            savePending: async value => {
+                const next = queueScenePendingRecord(settings.scene_state_pending, value, record.expected);
+                if (!next) throw new Error('The pending scene record changed.');
+                settings.scene_state_pending = next;
+                record.expected = cloneSnapshot(value);
+                await enqueueGalleryWrite(saveSettings);
+            },
+            saveChat: async () => { await saveChatConditional(); return { saved: true }; },
+            readback: verifyPersistedSceneState,
+            removePending: async value => {
+                const next = removeScenePendingRecord(settings.scene_state_pending, value);
+                if (!next) throw new Error('The pending scene record changed.');
+                settings.scene_state_pending = next;
+                record.completed = true;
+                await enqueueGalleryWrite(saveSettings);
+            },
+        });
+    });
+    if (['confirmed', 'stale', 'nothing-to-do'].includes(outcome?.status) && sceneRetryEntries.get(key) === record) sceneRetryEntries.delete(key);
+    return outcome;
+}
+
+function retireSupersededScenePending(identity) {
+    const settings = extension_settings[extensionName];
+    let store = normalizeScenePendingStore(settings.scene_state_pending);
+    let changed = false;
+    for (const entry of Object.values(store.pending)) {
+        if (!scenePendingRecordKey(entry)) continue;
+        const entryIdentity = { groupId: entry.target.groupId, requestBody: entry.target.requestBody };
+        if (chatPersistenceKey(entryIdentity) !== chatPersistenceKey(identity)) continue;
+        const next = removeScenePendingRecord(store, entry);
+        if (next) { store = next; changed = true; }
+    }
+    if (!changed) return;
+    settings.scene_state_pending = store;
+    sceneStateRetries.cancel(chatPersistenceKey(identity));
+    sceneRetryEntries.delete(chatPersistenceKey(identity));
+    void enqueueGalleryWrite(saveSettings).catch(reportDeferredSettingsFailure);
+}
+
+function reportDeferredSettingsFailure() { debugLog.warn('recovery-deferred'); }
+function reportDeferredConnectionSettingsFailure() { toastr.info('Connection verification could not be saved.', 'Context Image Generation'); }
 
 async function verifyPersistedSceneState(entry) {
     try {
         const target = entry?.target || {};
-        const groupId = target.groupId || getContext().groupId || null;
+        const groupId = target.groupId || null;
         const endpoint = groupId ? '/api/chats/group/get' : '/api/chats/get';
-        const requestBody = target.requestBody || (groupId ? { id: target.chatId } : { chat_id: target.chatId });
+        const requestBody = target.requestBody;
+        if (!requestBody) return { status: 'indeterminate' };
         const read = await readHostArtifactJson({ endpoint, body: requestBody, getHeaders: getRequestHeaders });
         if (read.status !== 'confirmed') return { status: 'indeterminate' };
         const payload = read.payload;
@@ -2689,8 +2784,9 @@ async function persistSceneStateForAttachment(result, target, epoch) {
         chatId: target.chatId,
         epoch,
         state: sceneState,
-        target: { ...target, groupId: getContext().groupId || null },
+        target: { ...target, groupId: getContext().groupId || null, requestBody: getContext().groupId ? { id: target.chatId } : { avatar_url: getContext().characters?.[getContext().characterId]?.avatar, file_name: target.chatId } },
     });
+    pending.baselineState = cloneSnapshot(chat_metadata[SCENE_STATE_METADATA_KEY] ?? null);
     const settings = extension_settings[extensionName];
     const outcome = await persistAcceptedSceneState({
         pending,
@@ -2711,43 +2807,19 @@ async function persistSceneStateForAttachment(result, target, epoch) {
             settings.scene_state_pending = removeScenePending(settings.scene_state_pending, entry);
             await saveSettings();
         },
-        scheduleRetry: scheduleSceneStatePendingRetry,
+        scheduleRetry: () => scheduleSceneStatePendingRetry(pending),
     });
     if (outcome.status === 'stale') return { saved: false, reason: 'chat-changed' };
     return { saved: true, sceneStateStatus: outcome.status, captured };
 }
 
-async function resumePendingSceneState() {
+async function resumePendingSceneState({ reset = false } = {}) {
     const settings = extension_settings[extensionName];
     const store = normalizeScenePendingStore(settings.scene_state_pending);
-    const currentChatId = getContext().chatId;
-    const entries = Object.values(store.pending).filter((entry) => String(entry?.chatId) === String(currentChatId));
-    if (!entries.length) return { status: 'nothing-to-do' };
-    for (const entry of entries) {
-        const outcome = await persistAcceptedSceneState({
-            pending: entry,
-            isCurrent: (value) => chatCaptureIsCurrent({ chatId: value.chatId, epoch: value.epoch })
-                && validateMessageTarget({ target: value.target, currentChatId: getContext().chatId, currentChat: getContext().chat }).safe,
-            getState: () => chat_metadata[SCENE_STATE_METADATA_KEY],
-            setState: (state) => { chat_metadata[SCENE_STATE_METADATA_KEY] = cloneSnapshot(state); },
-            savePending: async (value) => {
-                settings.scene_state_pending = queueScenePending(settings.scene_state_pending, value);
-                await saveSettings();
-            },
-            saveChat: async () => { await saveChatConditional(); return { saved: true }; },
-            readback: verifyPersistedSceneState,
-            removePending: async (value) => {
-                settings.scene_state_pending = removeScenePending(settings.scene_state_pending, value);
-                await saveSettings();
-            },
-            scheduleRetry: scheduleSceneStatePendingRetry,
-        });
-        if (outcome.status === 'confirmed') {
-            settings.scene_state_pending = removeScenePending(settings.scene_state_pending, entry);
-        }
-    }
-    await saveSettings();
-    return { status: 'processed', pending: settings.scene_state_pending };
+    const entries = Object.values(store.pending).filter(entry => findScenePendingRecord(store, entry));
+    let scheduled = 0;
+    for (const entry of entries) if (scheduleSceneStatePendingRetry(entry, { reset })) scheduled++;
+    return { status: scheduled ? 'scheduled' : 'nothing-to-do', scheduled };
 }
 
 async function saveChatForCapturedTarget(captured, target) {
@@ -3104,7 +3176,7 @@ async function persistVisibleCanonGalleryLink({ artifactId, identityId, lookId, 
         if (retry) scheduleVisibleCanonGalleryLinkRetry({ artifactId, identityId, lookId });
         if (notify) {
             toastr.info('The selected identity link is pending persistence and will be retried shortly.', 'Context Image Generation');
-            console.warn(`[${extensionName}] Gallery identity link verification pending`, error);
+            debugLog.warn('legacy-link-pending');
         }
         return { status: 'indeterminate', error };
     }
@@ -3378,7 +3450,7 @@ async function cigMessageButton($icon, { captureSelection = true, generationInpu
     const context = getContext();
 
     if ($icon.hasClass('cig_busy')) {
-        console.log('[CIG] Already generating...');
+        debugLog.info('generation-duplicate');
         return;
     }
 
@@ -3387,7 +3459,7 @@ async function cigMessageButton($icon, { captureSelection = true, generationInpu
     const message = generationInput?.message || context.chat[messageId];
 
     if (!message) {
-        console.error('[CIG] Could not find message for generation button');
+        debugLog.error('message-target-missing');
         return;
     }
 
@@ -3459,7 +3531,7 @@ function createMessageDeliveryDependencies(request, recoveryId) {
             const fileName = recoveryId ? `cig_${recoveryId}` : `cig_${Date.now()}`;
             const filePath = validateArtifactFilePath(await saveBase64AsFile(imageData, extensionName, fileName, rasterFileExtension(mimeType)));
             if (recoveryId) pendingArtifacts.checkpoint(recoveryId, { filePath });
-            console.log(`[${extensionName}] Image saved to:`, filePath);
+            debugLog.info('image-saved');
             return filePath;
         },
         getCurrentTarget: () => {
@@ -3544,8 +3616,15 @@ function createMessageDeliveryDependencies(request, recoveryId) {
                 await saveChatConditional();
                 const stored = pendingArtifacts.list().find(entry => entry.id === recoveryId);
                 const metadata = pendingArtifacts.getMetadata(recoveryId);
-                const receipt = await verifyArtifactReceipt({ kind: 'message', id: recoveryId, url: stored?.filePath, chat: metadata.chat, target: effectiveTarget, getHeaders: getRequestHeaders });
-                if (receipt.status === 'confirmed') return { saved: true };
+                const receipt = await verifyArtifactReceipt({ kind: 'message', id: recoveryId, url: stored?.filePath, chat: metadata.chat, target: effectiveTarget, getHeaders: getRequestHeaders, expectedSceneState: appliedState || undefined });
+                if (receipt.status === 'confirmed') {
+                    if (appliedState) {
+                        sceneStateRetries.cancel(chatPersistenceKey(metadata.chat));
+                        sceneRetryEntries.delete(chatPersistenceKey(metadata.chat));
+                        if (receipt.sceneStateConfirmed) retireSupersededScenePending(metadata.chat);
+                    }
+                    return { saved: true };
+                }
             } catch {
                 // A failed or unconfirmed host write falls back to the retained image.
             }
@@ -3563,7 +3642,10 @@ function createMessageDeliveryDependencies(request, recoveryId) {
 }
 
 const wandGenerationDelivery = {
-    deliver: (result) => createMessageDeliveryAdapter(createMessageDeliveryDependencies(result.request, result.artifact.__cigRecoveryId)).deliver(result),
+    deliver: result => {
+        const identity = pendingArtifacts.getMetadata(result.artifact.__cigRecoveryId).chat;
+        return enqueueChatWrite(chatPersistenceKey(identity), () => createMessageDeliveryAdapter(createMessageDeliveryDependencies(result.request, result.artifact.__cigRecoveryId)).deliver(result));
+    },
 };
 
 function isCigOwnedMedia(media) {
@@ -3775,12 +3857,12 @@ function viewGalleryImage(index) {
 
     // Set text/attributes via jQuery so the prompt is escaped, never injected.
     popup.find('.cig_popup_header h2').text(`Image preview — ${new Date(item.timestamp).toLocaleString()}`);
-    popup.find('.cig_popup img').attr({ src: galleryItemSrc(item), alt: item.prompt ? `Generated image: ${item.prompt}` : 'Generated image' });
+    popup.find('.cig_popup img').attr({ alt: item.prompt ? `Generated image: ${item.prompt}` : 'Generated image' });
     popup.find('.cig_popup_prompt').text(item.prompt || '');
     const controller = createAccessibleDialogController({
         dialog: popup.find('.cig_popup')[0],
         opener,
-        onDismiss: () => popup.remove(),
+        onDismiss: () => { galleryImageDisposers.get(popup.find('.cig_popup img')[0])?.(); popup.remove(); },
     });
 
     popup.on('click', '.cig_popup_close', function () {
@@ -3791,6 +3873,7 @@ function viewGalleryImage(index) {
     });
 
     $('body').append(popup);
+    bindGalleryImage(popup.find('.cig_popup img')[0], item, { group: 'viewer', forceVisible: true });
     controller.open();
 }
 
@@ -3924,7 +4007,7 @@ async function onCigMessageRendered(messageId) {
 }
 
 jQuery(async () => {
-    console.log(`[${extensionName}] Initializing extension...`);
+    debugLog.info('extension-started');
     removeRetiredMessageSurfaces();
 
     try {
@@ -3939,7 +4022,7 @@ jQuery(async () => {
             document.head.appendChild(castStyle);
         }
     } catch (error) {
-        console.error(`[${extensionName}] Error loading settings template:`, error);
+        debugLog.error('settings-load-failed');
         toastr.error('Failed to load extension settings.', 'Context Image Generation');
         return;
     }
@@ -4048,10 +4131,10 @@ jQuery(async () => {
     modelSelectorController.bind({
         onRefresh: fetchManagedProviderModels,
     });
-    $('#cig_model_method').on('change', function () { saveSelectedModelMethod($(this).val()); });
+    $('#cig_model_method').on('change', function () { try { saveSelectedModelMethod($(this).val()); } catch (error) { showGenerationError(error, 'Save model method'); } });
     $('#cig_show_all_models').on('change', updateModelDropdown);
     $('#cig_model_search').off('input').on('input', updateModelDropdown);
-    $('#cig_add_model').on('click', saveManagedModel);
+    $('#cig_add_model').on('click', () => { try { saveManagedModel(); } catch (error) { showGenerationError(error, 'Save model'); } });
 
 
     $('#cig_aspect_ratio').on('change', function () {
@@ -4134,6 +4217,10 @@ jQuery(async () => {
         try { chooseIdentityPin($(this).attr('data-cig-chat-appearance-pin'), $(this).attr('data-cig-chat-appearance-pin-action') || 'pin'); }
         catch (error) { showGenerationError(error, 'Update pinned identity'); }
     });
+
+    $('#cig_retry_pending_scene_state').on('click', async () => { const result = await resumePendingSceneState({ reset: true }); toastr.info(result.scheduled ? 'Pending chat save retry scheduled.' : 'No safely identifiable pending saves in this chat. Older pending data is kept.', 'Context Image Generation'); });
+
+    $('#cig_debug_logging').on('change', function () { extension_settings[extensionName].debug_logging = this.checked; saveSettingsDebounced(); });
 
     $('#cig_system_instruction').on('input', function () {
         extension_settings[extensionName].system_instruction = $(this).val();
@@ -4248,6 +4335,8 @@ jQuery(async () => {
     document.addEventListener('click', onCigImageArrowClick, true);
 
     eventSource.on(event_types.CHAT_CHANGED, async () => {
+        sceneStateRetries.cancelAll();
+        sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
         if (extraStoryToolEnabled('cinematic')) await cinematicLifecycle.run(() => { cinematicRuntime?.load({ chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() }); renderCinematicSuggestion(); });
         if (extraStoryToolEnabled('storyMemory')) await storyMemoryLifecycle.run(() => refreshStoryMemorySurface());
@@ -4259,6 +4348,8 @@ jQuery(async () => {
     });
 
     eventSource.on(event_types.CHAT_CREATED, async () => {
+        sceneStateRetries.cancelAll();
+        sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
         if (extraStoryToolEnabled('cinematic')) await cinematicLifecycle.run(() => { cinematicRuntime?.load({ chatId: getContext().chatId, epoch: chatLifecycleEpoch.capture() }); renderCinematicSuggestion(); });
         if (extraStoryToolEnabled('storyMemory')) await storyMemoryLifecycle.run(() => refreshStoryMemorySurface());
@@ -4296,5 +4387,5 @@ jQuery(async () => {
         registerUserMessageRendered: (handler) => eventSource.on(event_types.USER_MESSAGE_RENDERED, handler),
     });
 
-    console.log(`[${extensionName}] Extension loaded successfully!`);
+    debugLog.info('extension-ready');
 });
