@@ -5,3 +5,5 @@
 /AGENTS.md export-ignore
 /package.json export-ignore
 /test/ export-ignore
+/package-lock.json export-ignore
+/playwright.config.js export-ignore

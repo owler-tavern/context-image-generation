@@ -173,10 +173,11 @@ for (const [status, message, category] of [[401, 'Invalid key', 'authentication'
     });
 }
 
-test('HTTP-200 error envelopes preserve the provider reason without exposing arbitrary keys', async () => {
+test('HTTP-200 error envelopes use a fixed provider message without exposing the response', async () => {
     await assert.rejects(dispatch(async () => Response.json({ error: { message: 'Upstream route failed: fixture-key' } })), error => {
         assert.equal(error.category, 'provider_response');
-        assert.match(error.userMessage, /Upstream route failed/);
+        assert.match(error.userMessage, /provider reported a generation error/);
+        assert.doesNotMatch(error.userMessage, /Upstream route failed/);
         assert.doesNotMatch(error.message + error.userMessage, /fixture-key/);
         return true;
     });
@@ -213,4 +214,14 @@ test('cancellation during response reading remains an AbortError; redirected res
 
 test('shared native response reader rejects oversized responses without accumulating the full body', async () => {
     await assert.rejects(readProviderResponseBytes(new Response('12345'), 4, new AbortController().signal), /size limit/);
+});
+
+test('policy error envelopes remain content policy through dispatch for 200 and 403', async () => {
+    for (const status of [200, 403]) {
+        await assert.rejects(dispatch(async () => Response.json({ error: { message: 'Blocked by content policy: fixture-key private detail' } }, { status })), error => {
+            assert.equal(error.category, 'content_policy');
+            assert.doesNotMatch(JSON.stringify({ message: error.message, technicalMessage: error.technicalMessage, userMessage: error.userMessage }), /fixture-key|private detail/);
+            return true;
+        });
+    }
 });
