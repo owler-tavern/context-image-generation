@@ -20,7 +20,7 @@ Implementation started: initial M0.5 browser harness and M1a response/artifact v
 
 ## Verification
 - Initial foundation full Node suite: **1,015 passed, 0 failed** (26 additional regressions over the 989-test starting baseline).
-- `npm run test:browser`: **1 passed** in Chromium on Windows; real entry/settings modules, simulated provider/host storage. Linux browser job awaits GitHub Actions.
+- `npm run test:browser`: **1 passed** in Chromium on Windows; real entry/settings modules, simulated provider/host storage. Linux Chromium and Node jobs also passed in both [PR CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48229759963) and [branch CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48229746587) for implementation commit `a1d19d7`.
 - `npm audit --audit-level=high`: **0 vulnerabilities** in the locked development dependencies.
 - Independent Sol review found stream-buffer retention and provider-error privacy/category issues; implementation was revised with small/aliased/empty-chunk, escaped-key and 200/403 policy-through-dispatch regressions. Browser preference assertion compares saves against the post-startup baseline. Final independent review found no remaining P1/P2 in this slice; 42 focused tests and the browser flow passed independently. Private error classification is capped at 4 KiB before normalization.
 - Baseline [CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48129647742): 942 pass / 39 fail / 981 total.
@@ -46,7 +46,7 @@ Implementation started: initial M0.5 browser harness and M1a response/artifact v
 - No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
 
 ## Next action
-Finish independent review and CI for the initial foundation slice, then complete M0.5 behavior-test conversion and remaining M1 security work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
+Review/land [PR #11](https://github.com/owler-tavern/context-image-generation/pull/11), then complete M0.5 behavior-test conversion and remaining M1 security work before M2 scope reduction. All six approved UI features remain in scope; this initial slice does not implement them.
 
 ---
 
