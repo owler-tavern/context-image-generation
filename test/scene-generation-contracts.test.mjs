@@ -6,8 +6,8 @@ import {
   normalizeGenerationRequest,
 } from '../lib/scene-generation/contracts.js';
 
-test('ADR-003 M4 permits wand, slash and explicit Retry generation sources', () => {
-  assert.deepEqual(GENERATION_SOURCES, ['wand', 'slash', 'retry']);
+test('ADR-003 permits only wand, slash, explicit Retry and correction generation sources', () => {
+  assert.deepEqual(GENERATION_SOURCES, ['wand', 'slash', 'retry', 'correction']);
 });
 
 test('delivery is explicit for each allowed source', () => {
@@ -21,3 +21,11 @@ for (const source of ['settings', 'swipe', 'automation', 'iteration', 'cinematic
     assert.throws(() => normalizeGenerationRequest({ source, destination: 'message', prompt: 'x' }), /Unsupported generation source/);
   });
 }
+
+ test('correction requires a private origin and bounds the requested change', () => {
+  assert.throws(() => normalizeGenerationRequest({source:'correction',destination:'message',prompt:'change'}), /originating artifact/);
+  const originToken = {};
+  const request = normalizeGenerationRequest({source:'correction',destination:'preview-gallery',prompt:'change',originToken,useSource:true});
+  assert.equal(request.originToken,originToken); assert.equal(request.useSource,true);
+  assert.throws(() => normalizeGenerationRequest({...request,prompt:'x'.repeat(10241)}), /too long/);
+});

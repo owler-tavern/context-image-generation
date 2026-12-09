@@ -8,7 +8,7 @@ Configure once, then illustrate a message or selected passage with one click. Fi
 
 ## Current milestone
 
-M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generation/pull/20), commit `5ce8464`; exact-head and post-merge CI passed **651 Node tests and 117 browser cases**. M5 shared chat/Gallery viewer is implemented: native accessible dialog, validated local-image reads, collection navigation, zoom/pan and download. Focused viewer checks passed and independent scoped review found no remaining P1/P2. The final browser suite passed **137/137**, and the Node suite passed **650/650**; M6–M8 remain ahead.
+M5 merged through [PR #21](https://github.com/owler-tavern/context-image-generation/pull/21), commit `32d57d8`; exact-head and post-merge CI passed 650 Node tests and 137 browser cases. M6 lightweight correction is implemented on `codex/v3-m6`: private selected origin, source-first one-shot consent, current setup/credentials, safe legacy fallback and original-preserving delivery. Its Node suite passed **654/654**; its full Chromium suite passed **162/162**. Independent three-round review found no remaining P1/P2. M7 Details components are prepared independently and await integration. M8 live acceptance/release remains ahead.
 
 | Milestone | Status |
 | --- | --- |
@@ -19,9 +19,13 @@ M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generat
 | M3 saved setup/references | Implemented and tested in the simulated host: catalogs, model preferences, additive migrations, ordered references and generation record writing |
 | M4 run UI/Retry | Implemented: coordinator-subscribed status, per-run Cancel, guarded session replay, explicit recapture and paid-save recovery |
 | M5 viewer | Implemented: shared chat/Gallery dialog, collection navigation, zoom/pan, validated download and focus/scroll cleanup; 650 Node / 137 browser cases passed |
-| M6–M8 | Ahead: correction, Details, live acceptance/release |
+| M6 correction | Implemented: 654 Node / 162 browser cases passed |
+| M7 Details | Components prepared; integration next |
+| M8 release | Live acceptance and release gates remain |
 
 ## Completed
+
+- M6 correction uses the common kernel, private source authority, exact delivery/target identity and source-first consent. Legacy fallback never invents a prompt; repeated foreign Gallery corrections cannot inherit ambient avatars/descriptions. See [M6 contracts](v3/m6-correction.md).
 
 - M5 shared viewer: CIG-owned chat collections and Gallery snapshots, bounded validated local reads, safe Blob downloads, keyboard navigation/focus wrapping, zoom/pan and native modal cleanup. Separate Gallery viewing/removal touch targets and live DOM indices fix ambiguous tile actions. See [M5 contracts and evidence](v3/m5-image-viewer.md).
 
@@ -42,6 +46,8 @@ M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generat
 
 ## Verification
 
+- M6 full milestone suite: **654 Node tests and 162 Chromium browser cases passed**. Nine dialog and sixteen real-index correction cases cover explicit intent, source consent/order, legacy/Preview origins, current credentials, changed-target recovery, confirmation cancellation, repeated foreign-origin isolation, distinct delivery and persistence recovery. CI for the exact PR commit gates merge; live correction quality remains unverified.
+
 - M5 full suites: **650 Node tests and 137 Chromium browser cases passed**. The removed old popup mock accounts for one fewer Node case; 20 real-browser viewer cases cover the replacement, including native keyboard wrap, chat focus/scroll, media/URL cleanup and external native close. Independent scoped review found no remaining P1/P2; publication CI is tracked in the milestone PR.
 
 - M4 full local Node suite: **651 passed**, no failures/skips. Obsolete feature suites were removed with their implementations; retained persistence, security, decoding, admission and coordinator behavior remains covered.
@@ -52,7 +58,7 @@ M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generat
 
 ## Open release gates and limits
 
-- M6–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
+- M7–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
 - LinkAPI gateway support for separate native system instructions remains unverified; retain the working shape. Browser destination checks cannot establish DNS-aware backend egress policy. Actual installed host version, persistence, CORS, output dimensions/likeness, touch and quality acceptance remain unverified.
 - Planning PNG clone footprint remains unresolved before main merge; no external asset upload/history rewrite occurred.
 - Unsaved paid-image bytes and unconfirmed Gallery restore history are session-only. Other host clients are outside this extension's write fences. Media payload limits do not cap total browser heap/decoded pixels.
@@ -67,7 +73,7 @@ M4 merged through [PR #20](https://github.com/owler-tavern/context-image-generat
 
 ## Next action
 
-Implement M6 lightweight correction through the common kernel; preserve originals and explicit one-shot image-reference consent.
+Integrate M7 read-only request Details and actual-reference previews with bounded private retention, sanitized copy and separate diagnostics.
 
 ---
 

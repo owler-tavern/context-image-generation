@@ -1,6 +1,6 @@
 # Context Image Generation v3 — Implementation Plan
 
-> Status: M5 shared chat/Gallery viewing is built; engineering verification is recorded in STATUS.md. M6–M8 and live host/provider acceptance remain ahead.
+> Status: M6 lightweight correction is built; engineering verification is recorded in STATUS.md. M7–M8 and live host/provider acceptance remain ahead.
 > Date: 2026-12-08. Target branch: `codex/v3`. Target release: `3.0.0`.
 > Base: `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving its selected-passage/menu fix. `main` is still `1.7.1` (the premature v2.5 merge was reverted); see [Branching and release path](#branching-and-release-path).
 > Product owner decisions: five providers + Custom API, global host-avatar references, Preview + Gallery, removal of adjacent story tools, and all six UI concepts.
@@ -304,3 +304,7 @@ The full retained Node suite passed 651 cases. A full 116-case browser run and f
 ## December 9 M5 execution record
 
 M5 implements UX-4 with a shared native-dialog viewer, chat/Gallery collection snapshots, zoom/pan, validated Blob downloads, stale-read fencing and lifecycle/focus/scroll cleanup. Gallery removal remains a distinct confirmed history-only transaction. [M5 contracts and evidence](v3/m5-image-viewer.md) describe media budgets, native popup ordering limits and browser behavior coverage. Correction, Details and live release acceptance remain M6–M8.
+
+## December 9 M6 execution record
+
+M6 implements UX-5 through the common kernel, private selected-artifact authority and unchanged preservation/recovery transactions. [M6 contracts and evidence](v3/m6-correction.md) record one-shot source consent, safe legacy fallback, origin-aware delivery/dedup and isolation of unrelated chat context. Engineering verification is recorded in STATUS.md; live correction quality remains an M8 gate.

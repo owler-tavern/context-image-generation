@@ -1,0 +1,13 @@
+.cig-correction-dialog { box-sizing: border-box; width: min(94vw, 560px); max-width: 94vw; max-height: 90vh; padding: 0; border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 8px; color: var(--SmartThemeBodyColor, #eee); background: var(--SmartThemeBlurTintColor, #222); }
+.cig-correction-dialog::backdrop { background: rgb(0 0 0 / 75%); }
+.cig-correction-dialog form { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+.cig-correction-dialog h2, .cig-correction-dialog p { margin: 0; }
+.cig-correction-dialog textarea { box-sizing: border-box; width: 100%; min-height: 120px; resize: vertical; padding: 10px; font: inherit; color: inherit; background: var(--SmartThemeBlurTintColor, #222); border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 4px; }
+.cig-correction-source { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.cig-correction-source input { width: 20px; height: 20px; margin: 0; }
+.cig-correction-dialog [data-correction="error"]:empty, .cig-correction-dialog [data-correction="source-help"]:empty { display: none; }
+.cig-correction-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.cig-correction-actions button { min-width: 44px; min-height: 44px; padding: 8px 12px; color: inherit; background: var(--SmartThemeQuoteColor, #444); border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 4px; cursor: pointer; }
+.cig-correction-dialog :is(button, textarea, input):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cig-correction-dialog :disabled { opacity: .6; cursor: default; }
+@media (max-width: 480px) { .cig-correction-dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; } .cig-correction-dialog form { padding: 16px; } }

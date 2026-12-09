@@ -1,3 +1,5 @@
+import { createCorrectionDialog } from './lib/ui/correction-dialog.js';
+import { buildCorrectionPrompt } from './lib/scene-generation/correction.js';
 import { createReplayStore, createReplayDescriptor, compareReplayDescriptor, fingerprintReplayBytes } from './lib/scene-generation/replay-store.js';
 import { createRunPresentation } from './lib/ui/run-presentation.js';
 import { projectRunView } from './lib/ui/run-state.js';
@@ -215,6 +217,7 @@ function renderGenerationRuns() {
         const descriptor = replayStore.peek(run.runId);
         const view = projectRunView({run,metadata:{...metadata,recaptureAvailable:metadata.source==='wand' && Boolean(metadata.target)},replayAvailable:Boolean(descriptor),recovery});
         if (run.state === 'failed' && !descriptor && !recovery && (metadata.hadReplay || metadata.replayUnavailable) && !['authentication','model_unavailable','capacity','input','unsupported_capability','preflight_required'].includes(run.terminal?.error?.category)) { view.reviewRequired=true;view.retryAvailable=false;view.recaptureAvailable=metadata.source==='wand';view.message='Exact Retry is unavailable after reload or expiry. Review the current message to generate a new request.'; }
+        if (run.state === 'failed' && metadata.source === 'correction' && !recovery && !view.setupAction) { view.retryAvailable = false; view.reviewRequired = false; view.message += ' Reopen the original image and choose Adjust to send a new request, which may incur another charge.'; }
         runPresentation.render(view,parent);
         if (!['completed','failed','cancelled','stale'].includes(run.state)) activeVisible=true;
     }
@@ -262,7 +265,12 @@ async function reviewCurrentMessage(id) {
 const pendingArtifacts = createPendingArtifactStore();
 const pendingGenerationRecords = new Map();
 pendingArtifacts.subscribe(() => { const ids = new Set(pendingArtifacts.list().map(item => item.id)); for (const id of pendingGenerationRecords.keys()) if (!ids.has(id)) pendingGenerationRecords.delete(id); });
-const imageViewer = createImageViewer({ read: (item, { signal }) => readHostImage(item.source, { kind: 'gallery', signal }) });
+const correctionOrigins = new WeakMap();
+const artifactChatContexts = new Map();
+let previewArtifact = null;
+const correctionLocks = new WeakSet();
+const correctionDialog = createCorrectionDialog({ onSubmit: submitCorrection, onGenerateCurrent: generateCurrentForCorrection });
+const imageViewer = createImageViewer({ onAdjust: (item, opener) => openCorrection(item.originToken, opener), read: (item, { signal }) => readHostImage(item.source, { kind: 'gallery', signal }) });
 const galleryImageDisposers = new WeakMap();
 const galleryImageViews = createHostImageViews({ read: (item, { signal }) => readHostImage(galleryImageSource(item), { kind: 'gallery', signal }) });
 const enqueueGalleryWrite = createPersistenceFence();
@@ -288,7 +296,7 @@ window.addEventListener('pagehide', event => { if (!event.persisted) { m4Dispose
 window.addEventListener('beforeunload', event => {
     if (pendingArtifacts.hasRetained()) { event.preventDefault(); event.returnValue = ''; }
 });
-window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); imageViewer.dispose(); } });
+window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); imageViewer.dispose(); correctionDialog.dispose(); artifactChatContexts.clear(); previewArtifact = null; } });
 
 window.addEventListener('pagehide', event => { if (!event.persisted) { sceneStateRetries.dispose(); sceneRetryEntries.clear(); } });
 
@@ -1404,7 +1412,7 @@ async function confirmCustomConnectionRoute(settings, invocation) {
     const route = resolveCustomModelRoute(connection, model);
     if (!route) throw new Error('Choose a generation method for this model in Setup.');
     if (model?.capabilities?.imageGeneration?.state === 'supported') return { accepted: true, confirmedRevision: route.revision };
-    if (!['wand', 'slash'].includes(invocation)) throw new Error(`Unsupported generation source: ${invocation || 'missing'}`);
+    if (!['wand', 'slash', 'correction'].includes(invocation)) throw new Error(`Unsupported generation source: ${invocation || 'missing'}`);
     const content = $('<div>').text(`Try ${model.id} through ${connection.label}? This first image request uses ${route.protocol === 'gemini-compatible' ? 'Gemini-compatible generation' : 'the Images API'} at ${route.endpoint}. Your provider may charge for the image.`);
     const popup = new Popup(content, POPUP_TYPE.CONFIRM, null, { okButton: 'Generate image', cancelButton: 'Cancel', animation: 'fast' });
     if ((await popup.show()) !== POPUP_RESULT.AFFIRMATIVE) throw new Error('Custom connection generation was cancelled before any request.');
@@ -1442,13 +1450,13 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
     const preflightAccepted = true; // The explicit wand/slash request is the generation intent.
     const scenePrompt = buildScenePrompt({
         sourceMessage: prompt, focusText, sender: sender || '',
-        nearbyMessages: cloneSnapshot(getRecentMessages(1, messageId)) || [],
-        useStoryContext: messageId !== null || sender !== null,
+        nearbyMessages: invocation === 'correction' ? [] : cloneSnapshot(getRecentMessages(1, messageId)) || [],
+        useStoryContext: invocation !== 'correction' && (messageId !== null || sender !== null),
     });
     const recentMessages = scenePrompt.nearbyMessages;
     let messageContent = scenePrompt.messageContent;
     let descriptionText = '';
-    if (settings.include_descriptions) {
+    if (settings.include_descriptions && (invocation !== 'correction' || continuation?.allowDescriptions === true)) {
         const descriptions = getCharacterDescriptions();
         if (descriptions.user_persona) {
             descriptionText += `[${descriptions.user_name} (User) Description]: ${descriptions.user_persona}\n\n`;
@@ -1540,6 +1548,9 @@ function getGenerationKey(prompt, messageId, target = null) {
 
 async function captureSceneGenerationRequest(request) {
     const origin = getContext();
+    const capturedChatKey = activeRunChatKey(origin);
+    const correction = request.source === 'correction' ? correctionOrigins.get(request.originToken) : null;
+    if (request.source === 'correction' && (!correction || correction.chatKey !== activeRunChatKey() || correction.destination !== request.destination || correctionLocks.has(request.originToken) === false)) throw new Error('Reopen the source image before adjusting it.');
     const originChatId = request.target?.chatId ?? origin.chatId;
     const recoveryChat = {
         chatId: originChatId ?? null, groupId: origin.groupId || null,
@@ -1550,8 +1561,11 @@ async function captureSceneGenerationRequest(request) {
         const prior=runOrigins.get(request.originRunId);
         if (!replayOriginal || !prior || prior.chatKey!==activeRunChatKey() || (prior.target && !validateMessageTarget({target:prior.target,currentChatId:origin.chatId,currentChat:origin.chat}).safe)) throw replayReviewError();
     }
+    const correctionRouteAtSubmit = correction ? JSON.stringify(getSelectedModelRoute(extension_settings[extensionName])) : null;
     const routeConfirmation = request.source==='retry' ? {accepted:true,confirmedRevision:getSelectedModelRoute(extension_settings[extensionName])?.revision || ''} : await confirmCustomConnectionRoute(extension_settings[extensionName], request.source);
-    if (String(getContext().chatId || '') !== String(originChatId || '')) throw new Error('The original chat is no longer active. No request was sent.');
+    if (correction && correctionRouteAtSubmit !== JSON.stringify(getSelectedModelRoute(extension_settings[extensionName]))) throw new Error('The selected connection or model changed. Reopen Adjust before generating.');
+    if (request.source === 'correction' && request.admissionSignal?.aborted) throw Object.assign(new Error('Correction cancelled before generation.'), {name:'AbortError',code:'ABORTED',category:'cancelled'});
+    if (capturedChatKey !== activeRunChatKey() || String(getContext().chatId || '') !== String(originChatId || '')) throw new Error('The original chat is no longer active. No request was sent.');
     let snapshot;
     try { snapshot = captureGenerationSnapshot(
         request.prompt,
@@ -1561,12 +1575,22 @@ async function captureSceneGenerationRequest(request) {
         request.target ?? null,
         request.source,
         routeConfirmation,
+        { allowDescriptions: correction?.contextualReferences === true },
     ); } catch(error) { if(request.source==='retry')throw replayReviewError();throw error; }
-    const planInput = replayOriginal ? { ...snapshot.planInput, originRunId:request.originRunId,
+    let planInput = replayOriginal ? { ...snapshot.planInput, originRunId:request.originRunId,
         prompt:{...snapshot.planInput.prompt,sourceMessage:replayOriginal.scene,messageContent:replayOriginal.scene,focusText:null,nearbyMessages:[]},
         scene:{schema:1,sourcePassage:replayOriginal.scene,prompt:replayOriginal.scene}, } : snapshot.planInput;
+    if (correction) {
+        if (request.useSource && (!snapshot.referencesEnabled || !supportsCorrectionSource(extension_settings[extensionName]))) throw new Error('This route cannot use the source image. Reopen Adjust to review text-only correction.');
+        if (!correction.scene && !request.useSource) throw new Error('This image needs an explicit source reference because its scene text is unavailable.');
+        const scene = buildCorrectionPrompt({ scene: correction.scene, change: request.prompt });
+        planInput = { ...planInput, originArtifactId: correction.artifactId,
+            idempotencyKey: JSON.stringify(['correction', correction.chatKey, correction.artifactId, request.destination, request.target || null, request.prompt, request.useSource]),
+            prompt: { ...planInput.prompt, sourceMessage: scene, messageContent: scene, descriptionText: correction.contextualReferences ? planInput.prompt.descriptionText : '', nearbyMessages: [], focusText: null },
+            scene: { schema: 1, sourcePassage: scene, prompt: scene } };
+    }
     privateReplayGuards.set(snapshot.settingsSnapshot,replayConfigurationState());
-    return Object.freeze({ ...snapshot,planInput,request,recoveryChat,replayOriginal,routeState:JSON.stringify(getSelectedModelRoute(extension_settings[extensionName])) });
+    return Object.freeze({ ...snapshot,planInput,request,correction,trustedChatKey: correction ? (correction.contextualReferences ? correction.chatKey : null) : capturedChatKey,avatarEnabled: snapshot.avatarEnabled && (!correction || correction.contextualReferences),previousImageEnabled: !correction && snapshot.previousImageEnabled,recoveryChat: correction && request.destination === 'preview-gallery' ? {...recoveryChat,chatId:correction.chatId} : recoveryChat,replayOriginal,routeState:JSON.stringify(getSelectedModelRoute(extension_settings[extensionName])) });
 }
 
 async function collectSceneGenerationReferences(snapshot, _request, context = {}) {
@@ -1579,13 +1603,17 @@ async function collectSceneGenerationReferences(snapshot, _request, context = {}
         identityId: identity.id, sourceId: identity.id, assetId: identity.kind === 'user' ? 'asset:host-user' : `asset:${identity.id}`,
         role: 'host-avatar', label: identity.label,
     })) : [];
+    if (snapshot.correction && snapshot.request.useSource) candidates.unshift({ id: 'correction-source', assetId: 'asset:correction-source', role: 'correction-source', label: 'source image' });
     if (snapshot.previousImageEnabled && snapshot.previousImageGallery[0] && snapshot.referencesEnabled) candidates.push({
         id: 'previous-image', assetId: 'asset:previous-image', role: 'legacy-previous', label: 'previous image',
     });
     // Admit the final ordered set before fetching any bytes; no cast inference.
     for (const reference of candidates.slice(0, limit)) {
         let artifact = null;
-        if (reference.role === 'host-avatar') artifact = await materializeCapturedAvatarSource(host.assetSources[reference.sourceId], context.signal);
+        if (reference.role === 'correction-source') {
+            const source = await readHostImage(snapshot.correction.source, { kind: 'gallery', signal: context.signal });
+            artifact = { data: source.imageData, mimeType: source.mimeType };
+        } else if (reference.role === 'host-avatar') artifact = await materializeCapturedAvatarSource(host.assetSources[reference.sourceId], context.signal);
         else {
             const url = await galleryItemToDataUrl(snapshot.previousImageGallery[0], context.signal);
             if (url) { const match = /^data:([^;]+);base64,(.*)$/s.exec(url); if (match) artifact = { mimeType: match[1], data: match[2] }; }
@@ -1599,7 +1627,7 @@ async function collectSceneGenerationReferences(snapshot, _request, context = {}
     const live = extension_settings[extensionName];
     for (let index = references.length - 1; index >= 0; index--) {
         const reference = references[index];
-        if ((reference.role === 'host-avatar' && live.use_avatars !== true) || (reference.role !== 'host-avatar' && live.use_previous_image !== true)) {
+        if ((reference.role === 'host-avatar' && live.use_avatars !== true) || (reference.role !== 'host-avatar' && reference.role !== 'correction-source' && live.use_previous_image !== true)) {
             references.splice(index, 1); delete assets[reference.assetId];
             omissions.push({ candidate: reference, id: reference.id, reason: 'disabled-before-dispatch' });
         }
@@ -1633,17 +1661,18 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
     if (!privateExecution) throw new Error('Private generation execution context is unavailable.');
     let activeCredential = privateExecution.apiKey;
     try {
+        if (snapshot.correction && (privateReplayGuards.get(snapshot.settingsSnapshot) !== replayConfigurationState() || privateExecution.reverseProxy !== (oai_settings.reverse_proxy || ''))) throw new Error('Setup changed while preparing the correction. Reopen Adjust and submit again.');
         let descriptor=null;
-        try { descriptor=createReplayDescriptor(await replayDescriptorFor(dispatchedPlan,snapshot)); }
+        try { if (!snapshot.correction) descriptor=createReplayDescriptor(await replayDescriptorFor(dispatchedPlan,snapshot)); }
         catch { if(snapshot.request.source==='retry')throw replayReviewError(); const metadata=runOrigins.get(execution.runId);if(metadata)metadata.replayUnavailable=true; }
-        if (m4Disposed || signal.aborted) throw Object.assign(new Error('Cancelled'),{name:'AbortError'});
+        if (m4Disposed || signal.aborted) throw Object.assign(new Error('Cancelled'),{name:'AbortError',code:'ABORTED',category:'cancelled'});
         if (snapshot.request.source==='retry' && ((privateReplayGuards.get(snapshot.settingsSnapshot)!==replayConfigurationState() || privateExecution.reverseProxy!==(oai_settings.reverse_proxy || '')) || (!descriptor || !compareReplayDescriptor(snapshot.replayOriginal,descriptor).matches) || snapshot.planInput.target && !validateMessageTarget({target:snapshot.planInput.target,currentChatId:getContext().chatId,currentChat:getContext().chat}).safe)) {
             const origin=runOrigins.get(snapshot.request.originRunId);if(origin)origin.reviewRequired=true;
             throw replayReviewError();
         }
         // An opt-out during asynchronous fingerprinting must still remove bytes.
         const live=extension_settings[extensionName];
-        const selected=dispatchedPlan.references.filter(ref => ref.role==='host-avatar' ? live.use_avatars===true : live.use_previous_image===true);
+        const selected=dispatchedPlan.references.filter(ref => ref.role==='correction-source' ? true : ref.role==='host-avatar' ? live.use_avatars===true : live.use_previous_image===true);
         if (selected.length!==dispatchedPlan.references.length) {
             if (snapshot.request.source==='retry') throw replayReviewError();
             const assets=Object.fromEntries(selected.map(ref=>[ref.assetId,dispatchedPlan.referenceAssets[ref.assetId]]));
@@ -1659,7 +1688,7 @@ async function dispatchSceneGenerationPlan(dispatchedPlan, signal, execution = {
             catch { if(snapshot.request.source==='retry')throw replayReviewError();const metadata=runOrigins.get(execution.runId);if(metadata)metadata.replayUnavailable=true; }
         }
         lastGenerationPlanInspection=inspectGenerationPlan(dispatchedPlan);
-        if(snapshot.request.source==='retry') activeCredential=getProviderApiKey(extension_settings[extensionName],dispatchedPlan.resolved.providerId);
+        if(['retry','correction'].includes(snapshot.request.source)) activeCredential=getProviderApiKey(extension_settings[extensionName],dispatchedPlan.resolved.providerId);
         execution.telemetry?.record('host-post','started');
         const generated = await dispatchProviderRoute({
             plan: dispatchedPlan,
@@ -1751,6 +1780,7 @@ const sceneGenerationKernel = createSceneGenerationKernel({
         const prior = request.source==='retry' ? runOrigins.get(request.originRunId) : null;
         if (!runOrigins.has(execution.runId)) runOrigins.set(execution.runId,{chatKey:activeRunChatKey(),target:cloneSnapshot(request.target),source:prior?.source || request.source,
             destination:request.destination,sender:request.sender || '',providerId:snapshot.planInput.resolved.providerId,label:`${snapshot.providerRoute.provider.label || snapshot.planInput.resolved.providerId} · ${snapshot.planInput.resolved.modelId}`.slice(0,240)});
+        if (request.source === 'correction') { correctionDialog.close(); imageViewer.close(); }
         updateGenerationCancellationControl();renderGenerationRuns();
         return execution;
     },
@@ -1760,9 +1790,11 @@ const sceneGenerationKernel = createSceneGenerationKernel({
     artifactRecovery: {
         reserve: ({ snapshot, request, plan, runId }) => {
             const id = pendingArtifacts.reserve({ maxImageBytes: ARTIFACT_LIMITS.maxBytes, metadata: {
-                prompt: request.prompt.slice(0, 200), target: request.target || null, chat: snapshot.recoveryChat,
+                prompt: (plan.prompt.messageContent || request.prompt).slice(0, 200), target: request.target || null, chat: snapshot.recoveryChat,
             } });
             const metadata=runOrigins.get(runId);if(metadata)metadata.artifactId=id;
+            if (snapshot.trustedChatKey) artifactChatContexts.set(id, snapshot.trustedChatKey);
+            while (artifactChatContexts.size > 256) artifactChatContexts.delete(artifactChatContexts.keys().next().value);
             privateRecoveryIds.set(snapshot.settingsSnapshot, id);
             pendingGenerationRecords.set(id, createGenerationRecord(plan, {}, id, { provider: snapshot.providerRoute.provider.label, requestedImageSize: snapshot.settingsSnapshot.image_size, requestedAspectRatio: snapshot.settingsSnapshot.aspect_ratio }));
             return id;
@@ -2475,6 +2507,7 @@ const slashGenerationDelivery = createPreviewGalleryDeliveryAdapter({
             await persistPendingToGallery(id);
         }
         else await addToGallery(artifact.imageData, plan.prompt.sourceMessage, null, null, { mimeType: artifact.mimeType });
+        previewArtifact = { source: imageDataUrl, artifactId: id || 'preview:generated', scene: plan.prompt.messageContent || plan.prompt.sourceMessage, chatId: plan.target?.chatId || null, destination: 'preview-gallery' };
         return { url: imageDataUrl };
     },
     showPreview: (url) => {
@@ -2582,10 +2615,48 @@ function removeRetiredMessageSurfaces() {
     $('.cig_visible_canon, .cig_scene_inspection, .cig_continuity_shelf').remove();
 }
 
+function viewerArtifactItem(data) {
+    const originToken = Object.freeze({});
+    const scene = typeof data.scene === 'string' ? data.scene : '';
+    correctionOrigins.set(originToken, Object.freeze({ ...data, scene, chatKey: activeRunChatKey(), contextualReferences: data.destination === 'message' || artifactChatContexts.get(data.artifactId) === activeRunChatKey() || Boolean(typeof data.source === 'string' && (getContext().chat || []).some(message => message?.extra?.media?.some(media => isCigOwnedMedia(media) && media.url === data.source))) }));
+    return { source: data.source, prompt: scene || data.displayPrompt || '', originToken };
+}
+
+function supportsCorrectionSource(settings) {
+    const route = getSelectedModelRoute(settings);
+    return Boolean(resolveRouteReferenceCapability(route) && (route.protocol === 'gemini-compatible' || ['sillyTavernGeminiProxy','sillytavern-gemini-proxy','linkapi-gemini-native','hostChatImage','host-chat-image'].includes(route.transportId)));
+}
+
+function openCorrection(originToken, opener) {
+    const origin = correctionOrigins.get(originToken);
+    if (!origin || origin.chatKey !== activeRunChatKey()) return;
+    correctionDialog.open({ originId: originToken, hasScene: Boolean(origin.scene.trim()), canUseSource: Boolean(origin.source && supportsCorrectionSource(extension_settings[extensionName])),
+        canGenerateCurrent: Boolean(origin.target && validateMessageTarget({target:origin.target,currentChatId:getContext().chatId,currentChat:getContext().chat}).safe), opener });
+}
+
+async function submitCorrection({ originId, change, useSource, signal }) {
+    const origin = correctionOrigins.get(originId);
+    if (!origin || origin.chatKey !== activeRunChatKey() || correctionLocks.has(originId)) throw new Error('Reopen the original image.');
+    correctionLocks.add(originId);
+    try {
+        return await productionGenerationEntrypoints.generateFromCorrection({ originToken: originId, admissionSignal: signal, destination: origin.destination, prompt: change, useSource,
+            target: origin.target || null, sender: origin.sender || '', messageId: origin.target?.messageId ?? null, lifecycleEpoch: chatLifecycleEpoch.capture() });
+    } catch (error) { showGenerationError(error, 'Image adjustment'); throw error; }
+    finally { correctionLocks.delete(originId); }
+}
+
+async function generateCurrentForCorrection({ originId }) {
+    const origin = correctionOrigins.get(originId);
+    if (!origin?.target || origin.chatKey !== activeRunChatKey() || !validateMessageTarget({target:origin.target,currentChatId:getContext().chatId,currentChat:getContext().chat}).safe) return;
+    imageViewer.close();
+    const button = $(`.mes[mesid="${origin.target.messageId}"] .cig_message_gen`);
+    if (button.length) await cigMessageButton(button, { captureSelection: false, generate: productionGenerationEntrypoints.generateFromWand });
+}
+
 function viewGalleryImage(index, opener = document.activeElement) {
     const gallery = extension_settings[extensionName]?.gallery;
     if (!Array.isArray(gallery) || !gallery[index]) return;
-    imageViewer.open({ items: gallery.map(item => ({ source: galleryImageSource(item), prompt: typeof item?.prompt === 'string' ? item.prompt : '' })), index, opener });
+    imageViewer.open({ items: gallery.map((item, i) => viewerArtifactItem({ source: galleryImageSource(item), scene: item?.sourceMetadata?.generationRecord?.scene || item?.prompt || '', artifactId: item?.id || `gallery:legacy:${i}`, destination: 'preview-gallery', chatId: item?.chatId || null })), index, opener });
 }
 
 function configureCigViewerButton(messageElement) {
@@ -2606,7 +2677,7 @@ function viewChatImage(messageElement, opener) {
         for (const [mediaIndex, media] of (Array.isArray(message?.extra?.media) ? message.extra.media : []).entries()) {
             if (!isCigOwnedMedia(media)) continue;
             if (messageId === navigation.messageId && mediaIndex === navigation.index) index = items.length;
-            items.push({ source: media.url, prompt: typeof media.cig_generation_record?.scene === 'string' ? media.cig_generation_record.scene : typeof media.title === 'string' ? media.title : '' });
+            items.push(viewerArtifactItem({ source: media.url, displayPrompt: typeof media.title === 'string' ? media.title : '', scene: typeof media.cig_generation_record?.scene === 'string' ? media.cig_generation_record.scene : '', artifactId: media.cig_artifact_id || media.cig_generation_record?.artifactId || `chat:legacy:${messageId}:${mediaIndex}`, destination: 'message', target: { chatId: navigation.context.chatId, messageId, messageFingerprint: getMessageFingerprint(message) }, sender: message.is_user ? `{{user}} (${name1 || 'User'})` : `{{char}} (${message.name || navigation.context.name2 || 'Character'})`, chatId: navigation.context.chatId }));
         }
     }
     if (index < 0) return false;
@@ -2863,7 +2934,8 @@ jQuery(async () => {
         event.preventDefault();
         const index = (extension_settings[extensionName]?.gallery || []).findIndex(item => item?.url === this.getAttribute('src'));
         if (index >= 0) viewGalleryImage(index, this);
-        else if (this.getAttribute('src')) imageViewer.open({ items: [{ source: this.getAttribute('src'), prompt: '' }], opener: this });
+        else if (previewArtifact?.source === this.getAttribute('src')) imageViewer.open({ items: [viewerArtifactItem(previewArtifact)], opener: this });
+        else if (this.getAttribute('src')) imageViewer.open({ items: [{source: this.getAttribute('src'),prompt:''}], opener: this });
     });
     document.addEventListener('click', onCigImageOpen, true);
     document.addEventListener('swiped-left', onCigImageGesture, true);
@@ -2871,7 +2943,7 @@ jQuery(async () => {
     document.addEventListener('click', onCigImageArrowClick, true);
 
     eventSource.on(event_types.CHAT_CHANGED, async () => {
-        imageViewer.close();
+        imageViewer.close(); correctionDialog.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
@@ -2884,7 +2956,7 @@ jQuery(async () => {
     });
 
     eventSource.on(event_types.CHAT_CREATED, async () => {
-        imageViewer.close();
+        imageViewer.close(); correctionDialog.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
