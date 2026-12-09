@@ -1,75 +1,133 @@
 import { test, expect } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
+import { installHost, imageResponse } from './host-fixture.js';
 
-const root = process.cwd();
-const prefix = '/scripts/extensions/third-party/context-image-generation/';
-const hostModules = {
-  '/script.js': `
-    export const chat_metadata = window.host.metadata;
-    export const event_types = { CHAT_CHANGED:'chat_changed', CHAT_CREATED:'chat_created', CHARACTER_MESSAGE_RENDERED:'character_rendered', USER_MESSAGE_RENDERED:'user_rendered' };
-    export const eventSource = { on(type, fn) { (window.host.events[type] ||= []).push(fn); } };
-    export const saveSettingsDebounced = () => window.host.settingsSaves++;
-    export const saveSettings = async () => { window.host.settingsSaves++; };
-    export const saveChat = async () => { window.host.chatSaves++; window.host.savedMetadata = structuredClone(chat_metadata); };
-    export const saveChatConditional = saveChat;
-    export const getRequestHeaders = () => ({ 'Content-Type':'application/json' });
-    export const appendMediaToMessage = (...args) => window.host.media.push(args);
-    export const user_avatar = ''; export const getUserAvatar = () => ''; export const name1 = 'User';
-  `,
-  '/scripts/extensions.js': `export const extension_settings = window.host.settings; export const getContext = () => window.host.context;`,
-  '/scripts/utils.js': `export const getBase64Async = async () => ''; export const saveBase64AsFile = async (...args) => { window.host.uploads.push(args); return '/fake/image.png'; };`,
-  '/scripts/power-user.js': `export const power_user = {};`,
-  '/scripts/openai.js': `export const oai_settings = {};`,
-  '/scripts/constants.js': `export const MEDIA_DISPLAY = {}; export const MEDIA_SOURCE = {}; export const MEDIA_TYPE = {}; export const SCROLL_BEHAVIOR = {};`,
-  '/scripts/slash-commands/SlashCommandParser.js': `export const SlashCommandParser = { addCommandObject(command) { window.host.commands.push(command); } };`,
-  '/scripts/slash-commands/SlashCommand.js': `export const SlashCommand = { fromProps: props => props };`,
-  '/scripts/slash-commands/SlashCommandArgument.js': `export const ARGUMENT_TYPE = { STRING:'string' }; export const SlashCommandArgument = { fromProps: props => props };`,
-  '/scripts/popup.js': `export const POPUP_RESULT = {}; export const POPUP_TYPE = {}; export class Popup {}`,
-  '/scripts/group-chats.js': `export const saveGroupChat = async () => { window.host.chatSaves++; };`,
-};
+async function setMessage(page, text = 'A quiet forest with a silver river') {
+  await page.evaluate(text => { host.context.chat[0] = { mes:text, is_user:false, name:'Character', send_date:'2026-01-01' }; document.querySelector('.mes_text').textContent = text; }, text);
+}
+function assertClean(host) { expect(host.unexpected).toEqual([]); expect(host.errors).toEqual([]); }
+function deferredProvider() {
+  let release, complete;
+  const completed = new Promise(resolve => { complete = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  return { release, completed, handler: async route => { await gate; try { await route.fulfill({ json:imageResponse }); } catch { /* A cancelled browser request has already closed. */ } finally { complete(); } } };
+}
 
-test('loads real settings, saves a preference, and completes mocked wand generation', async ({ page, context }) => {
-  const errors = [], unexpected = [], providerCalls = [];
-  page.on('pageerror', error => errors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await context.route('**/*', async route => {
-    const url = new URL(route.request().url());
-    if (url.origin !== 'http://cig.test') { unexpected.push(url.href); return route.abort(); }
-    if (url.pathname === '/') return route.fulfill({ contentType:'text/html', body:`<!doctype html><style>.mes_button { display:inline-block; width:24px; height:24px }</style><div id="extensions_settings"></div><div class="mes" mesid="0"><div class="extraMesButtons"></div></div><script>window.host={settings:{},metadata:{},savedMetadata:{},events:{},commands:[],settingsSaves:0,chatSaves:0,uploads:[],media:[],notices:[],context:{chatId:'test-chat',chat:[{mes:'',is_user:false}],name2:'Character',characters:[],groups:[]}}; window.toastr={error:(...a)=>host.notices.push(['error',...a]),warning:(...a)=>host.notices.push(['warning',...a]),info:(...a)=>host.notices.push(['info',...a]),success:(...a)=>host.notices.push(['success',...a])};</script><script src="/jquery.js"></script><script type="module" src="${prefix}index.js"></script>` });
-    if (url.pathname === '/api/chats/get') return route.fulfill({json:[{chat_metadata:await page.evaluate(() => window.host.savedMetadata)}]});
-    if (url.pathname === '/api/backends/chat-completions/generate') { providerCalls.push(route.request().postDataJSON()); return route.fulfill({json:{responseContent:{parts:[{inlineData:{mimeType:'image/png',data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/a4sAAAAASUVORK5CYII='}}]}}}); }
-    if (url.pathname === '/jquery.js') return route.fulfill({ path:path.join(root,'node_modules/jquery/dist/jquery.min.js'), contentType:'text/javascript' });
-    if (hostModules[url.pathname]) return route.fulfill({ contentType:'text/javascript', body:hostModules[url.pathname] });
-    if (url.pathname.startsWith(prefix)) {
-      const relative = url.pathname.slice(prefix.length);
-      if (!relative || relative.split('/').includes('..')) return route.abort();
-      try { const body = await readFile(path.join(root, relative)); return route.fulfill({ body, contentType: relative.endsWith('.js') ? 'text/javascript' : 'text/html' }); } catch { unexpected.push(url.href); return route.abort(); }
-    }
-    unexpected.push(url.href); return route.abort();
-  });
-  await page.goto('http://cig.test/');
-  await expect(page.locator('#cig_settings')).toBeAttached();
+test('loads settings, guards empty messages, and attaches a mocked wand generation', async ({ page, context }) => {
+  const host = await installHost({ page, context });
+  await host.load();
   await expect.poll(() => page.evaluate(() => window.host.commands.map(c => c.name))).toContain('proimagine');
-  await expect(page.locator('.cig_message_gen')).toHaveCount(1);
-  await page.locator('#cig_settings_tab_preferences').click();
-  const savesBeforeChange = await page.evaluate(() => window.host.settingsSaves);
-  await page.locator('#cig_use_previous_image').check();
-  await expect.poll(() => page.evaluate(() => window.host.settings['context-image-generation'].use_previous_image)).toBe(true);
-  expect(await page.evaluate(() => window.host.settingsSaves)).toBeGreaterThan(savesBeforeChange);
   await page.locator('.cig_message_gen').click();
-  await expect.poll(() => page.evaluate(() => window.host.notices.map(n => n[1]))).toContain('No message content to generate from.');
-  expect(await page.evaluate(() => [window.host.uploads.length, window.host.chatSaves, window.host.media.length])).toEqual([0,0,0]);
-  await page.evaluate(() => { window.host.context.chat[0].mes = 'A quiet forest'; });
+  await expect.poll(() => page.evaluate(() => host.notices.map(n => n[1]))).toContain('No message content to generate from.');
+  expect(await page.evaluate(() => [host.uploads.length, host.chatSaves, host.media.length])).toEqual([0,0,0]);
+  await setMessage(page);
   await page.locator('.cig_message_gen').click();
-  await expect.poll(() => providerCalls.length, { timeout: 5000 }).toBe(1);
-  await expect.poll(() => page.evaluate(() => window.host.chatSaves), { timeout: 5000 }).toBeGreaterThan(0);
-  expect(await page.evaluate(() => window.host.context.chat[0].extra?.media?.[0]?.url)).toBe('/fake/image.png');
+  await expect.poll(() => page.evaluate(() => host.chatSaves)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => host.context.chat[0].extra?.media?.[0]?.url)).toBe('/fake/image.png');
   await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
-  expect(await page.evaluate(() => window.host.uploads.length)).toBe(1);
-  expect(providerCalls).toHaveLength(1);
-  expect(JSON.stringify(providerCalls[0])).toContain('A quiet forest');
-  expect(await page.evaluate(() => Object.keys(window.host.settings['context-image-generation'].scene_state_pending?.pending || {}))).toEqual([]);
-  expect(unexpected).toEqual([]);
-  expect(errors).toEqual([]);
+  expect(await page.evaluate(() => host.uploads.length)).toBe(1);
+  expect(host.providerCalls).toHaveLength(1);
+  expect(JSON.stringify(host.providerCalls[0])).toContain('A quiet forest');
+  expect(await page.evaluate(() => Object.keys(host.settings['context-image-generation'].scene_state_pending?.pending || {}))).toEqual([]);
+  assertClean(host);
+});
+
+test('saved preference is restored from a cloned host snapshot after reload', async ({ page, context }) => {
+  const host = await installHost({ page, context });
+  await host.load();
+  await page.locator('#cig_settings_tab_preferences').click();
+  await page.locator('#cig_use_previous_image').check();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('host-settings'))['context-image-generation'].use_previous_image)).toBe(true);
+  // A later in-memory mutation without a save must not alter the persisted snapshot.
+  await page.evaluate(() => { host.settings['context-image-generation'].use_previous_image = false; });
+  await host.load();
+  await page.locator('#cig_settings_tab_preferences').click();
+  await expect(page.locator('#cig_use_previous_image')).toBeChecked();
+  expect(await page.evaluate(() => host.settings['context-image-generation'].use_previous_image)).toBe(true);
+  assertClean(host);
+});
+
+test('cancel while a provider response is pending prevents attachment', async ({ page, context }) => {
+  const pending = deferredProvider();
+  const host = await installHost({ page, context, providerHandler:pending.handler });
+  try {
+    await host.load(); await setMessage(page);
+    const initialIssue = await page.locator('#cig_setup_issue').textContent();
+    const initialStatus = await page.locator('#cig_settings_tab_setup').getAttribute('data-cig-status');
+    await page.locator('.cig_message_gen').click();
+    await expect.poll(() => host.providerCalls.length).toBe(1);
+    await page.locator('#cig_advanced_setup summary').click();
+    await expect(page.locator('#cig_cancel_generation')).toBeEnabled();
+    await page.locator('#cig_cancel_generation').click();
+    await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
+    pending.release();
+    await pending.completed;
+    await expect.poll(() => page.evaluate(() => host.notices)).toContainEqual(['info', 'Image generation cancelled.', 'Context Image Generation']);
+    expect(await page.evaluate(() => host.notices.filter(n => n[0] === 'error'))).toEqual([]);
+    await expect(page.locator('#cig_setup_issue')).toHaveText(initialIssue);
+    await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('data-cig-status', initialStatus);
+    expect(await page.evaluate(() => [host.uploads.length, host.chatSaves, host.media.length])).toEqual([0,0,0]);
+    expect(host.providerCalls).toHaveLength(1);
+    assertClean(host);
+  } finally { pending.release(); }
+});
+
+test('provider failure is shown without an automatic paid retry', async ({ page, context }) => {
+  const host = await installHost({ page, context, providerHandler: route => route.fulfill({ status:503, contentType:'application/json', body:JSON.stringify({ error:'provider unavailable' }) }) });
+  await host.load(); await setMessage(page);
+  await page.locator('#cig_settings_tab_preferences').click();
+  await page.locator('.cig_message_gen').click();
+  await expect.poll(() => page.evaluate(() => host.notices.filter(n => n[0] === 'error').length)).toBeGreaterThan(0);
+  await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
+  await page.waitForTimeout(1000);
+  expect(host.providerCalls).toHaveLength(1);
+  expect(await page.evaluate(() => [host.uploads.length, host.chatSaves, host.media.length])).toEqual([0,0,0]);
+  await expect(page.locator('#cig_setup_issue')).toContainText('Image generation');
+  await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('data-cig-status', 'issue');
+  await expect(page.locator('#cig_settings_tab_setup')).toHaveAttribute('aria-label', /Setup issue/);
+  await expect(page.locator('#cig_settings_tab_preferences')).toHaveAttribute('aria-selected', 'true');
+  expect(host.unexpected).toEqual([]);
+  expect(host.errors.filter(error => !error.includes('503'))).toEqual([]);
+});
+
+for (const change of ['replace message', 'switch chat']) {
+  test(`${change} while generation is pending cannot attach to the new target`, async ({ page, context }) => {
+    const pending = deferredProvider();
+    const host = await installHost({ page, context, providerHandler:pending.handler });
+    try {
+      await host.load(); await setMessage(page);
+      await page.locator('.cig_message_gen').click();
+      await expect.poll(() => host.providerCalls.length).toBe(1);
+      if (change === 'switch chat') await page.evaluate(async () => { host.context.chatId = 'other-chat'; host.context.chat = [{ mes:'Another chat', is_user:false, name:'Character', send_date:'2026-01-02' }]; await host.emit('chat_changed'); });
+      else await page.evaluate(() => { host.context.chat[0] = { mes:'A replacement message', is_user:false, name:'Character', send_date:'2026-01-02' }; });
+      pending.release();
+      await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
+      expect(await page.evaluate(() => host.context.chat[0].extra?.media || [])).toEqual([]);
+      expect(await page.evaluate(() => host.media.length)).toBe(0);
+      expect(await page.evaluate(() => host.notices.map(n => n[1]))).toContain('Image kept in the gallery because the original message is no longer active.');
+      expect(await page.evaluate(() => host.settings['context-image-generation'].gallery.some(item => item.url === '/fake/image.png'))).toBe(true);
+      expect(await page.evaluate(() => {
+        const item = JSON.parse(localStorage.getItem('host-settings'))['context-image-generation'].gallery.find(item => item.url === '/fake/image.png');
+        return { chatId: item?.chatId, status: item?.sourceMetadata?.attachmentStatus, saves: host.chatSaves };
+      })).toEqual({ chatId: 'test-chat', status: 'not-attached', saves: 0 });
+      expect(host.providerCalls).toHaveLength(1);
+      assertClean(host);
+    } finally { pending.release(); }
+  });
+}
+
+test('message menu preserves selected passage when native selection collapses', async ({ page, context }) => {
+  const host = await installHost({ page, context });
+  await host.load(); await setMessage(page);
+  await page.evaluate(() => {
+    const text = document.querySelector('.mes_text').firstChild;
+    const range = document.createRange(); const start = text.textContent.indexOf('silver river'); range.setStart(text, start); range.setEnd(text, start + 'silver river'.length);
+    const selection = document.getSelection(); selection.removeAllRanges(); selection.addRange(range);
+    document.querySelector('.extraMesButtons').dispatchEvent(new PointerEvent('pointerdown', { bubbles:true }));
+    selection.removeAllRanges();
+  });
+  await page.locator('.cig_message_gen').click();
+  await expect.poll(() => host.providerCalls.length).toBe(1);
+  await expect.poll(() => page.evaluate(() => host.chatSaves)).toBeGreaterThan(0);
+  expect(JSON.stringify(host.providerCalls[0])).toContain('[Primary visual moment - focus on this selected passage]: silver river');
+  assertClean(host);
 });

@@ -67,24 +67,9 @@ test('Troubleshooting contains diagnostics while connection editing remains sepa
     assert.doesNotMatch(troubleshooting, /id="cig_custom_connection_editor"|id="cig_provider_api_key"/);
 });
 
-test('readiness rendering uses a safe local configuration message and reports method gaps', () => {
-    assert.match(index, /function renderSetupReadiness\(settings\)/);
-    assert.match(index, /function renderSetupRuntimeIssue\(\)/);
-    assert.match(index, /let setupRuntimeIssue\s*=/);
-    assert.match(index, /deriveSetupReadiness\(\{/);
-    assert.match(index, /#cig_setup_status/);
-    assert.match(index, /#cig_setup_issue/);
-    assert.doesNotMatch(index, /cig_setup_status[^\n]{0,180}(?:Connected|Online)/i);
-});
-
-test('Setup tab has an accessible incomplete or issue status without changing the selected tab', () => {
-    const setupTab = settings.match(/<button\b[^>]*id="cig_settings_tab_setup"[^>]*>[\s\S]*?<\/button>/)?.[0] || '';
-    assert.match(setupTab, /id="cig_setup_tab_status"/);
-    assert.match(index, /function renderSetupTabStatus\(readiness\)/);
-    assert.match(index, /projectSetupTabStatus\(readiness, setupRuntimeIssue\)/);
-    assert.match(index, /\.attr\('aria-label', status\.accessibleLabel\)/);
-    assert.doesNotMatch(index, /renderSetupTabStatus[\s\S]{0,800}activateSettingsTab\(/);
-});
+// Live readiness, status ARIA, tab preservation, editor focus and Cancel are
+// covered in browser/settings.behavior.spec.js. Retained structure/cache guards
+// below await their specific behavior replacements; do not remove them by count.
 
 test('hidden Setup tab status has an authoritative display-none rule', () => {
     const hiddenRule = style.match(/\.cig-setup-tab-status\[hidden\]\s*\{[^}]*\}/)?.[0] || '';
