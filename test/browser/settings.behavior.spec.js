@@ -17,11 +17,11 @@ for (const [label, initialSettings, enabled] of [
     expect(await page.evaluate(() => {
       const settings = window.host.settings['context-image-generation'];
       return { enabled: settings.use_avatars, char: Object.hasOwn(settings, 'use_char_avatar'), persona: Object.hasOwn(settings, 'use_user_avatar') };
-    })).toEqual({ enabled, char: false, persona: false });
+    })).toEqual({ enabled, char: Object.hasOwn(initialSettings, 'use_char_avatar'), persona: Object.hasOwn(initialSettings, 'use_user_avatar') });
     expect(await page.evaluate(() => {
       const persisted = JSON.parse(localStorage.getItem('host-settings'))['context-image-generation'];
       return { enabled: persisted.use_avatars, char: Object.hasOwn(persisted, 'use_char_avatar'), persona: Object.hasOwn(persisted, 'use_user_avatar') };
-    })).toEqual({ enabled, char: false, persona: false });
+    })).toEqual({ enabled, char: Object.hasOwn(initialSettings, 'use_char_avatar'), persona: Object.hasOwn(initialSettings, 'use_user_avatar') });
     await page.reload();
     await expect(page.locator('#cig_settings')).toBeAttached();
     await page.locator('#cig_settings_tab_preferences').click();

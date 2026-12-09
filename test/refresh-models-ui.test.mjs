@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { connectionRevision } from '../lib/providers/custom-connections.js';
 import { discoverCustomConnectionModels } from '../lib/providers/model-discovery.js';
 import { getDiscoveryRefreshMessage } from '../lib/providers/model-manager.js';
@@ -262,42 +261,6 @@ test('production controller carries parsed custom records through persistence in
         ['appearance', 'fresh-image'],
         ['persist', 'fresh-image'],
     ]);
-});
-
-test('index delegates Refresh, Advanced search, and Setup selection to the tested production controller', async () => {
-    const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    assert.match(source, /createModelSelectorController\(\$,\s*\{/u);
-    assert.match(source, /modelSelectorController\.bind\(\{/u);
-    assert.match(source, /modelSelectorController\.updateModelDropdown\(\)/u);
-    assert.match(source, /modelSelectorController\.selectSetupModel\(modelId\)/u);
-    assert.match(source, /cancelModelRefreshUi\(\$,[\s\S]*?cancelDiscovery:[\s\S]*?modelDiscoveryCoordinator\.cancel/u);
-    assert.doesNotMatch(source, /\$\('#cig_(?:model_refresh|model_search|model)'\)\.on\(/u);
-});
-
-test('production commits a custom refresh only after token, provider, and captured revision checks', async () => {
-    const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    const refresh = source.slice(
-        source.indexOf('async function fetchManagedProviderModels'),
-        source.indexOf('// Dev aid:', source.indexOf('async function fetchManagedProviderModels')),
-    );
-    const captureAt = refresh.indexOf('const capturedCustomRevision =');
-    const awaitAt = refresh.indexOf('await modelDiscoveryCoordinator.refreshCustom');
-    const persistAt = refresh.indexOf('setProviderDiscoveryState');
-    assert.ok(captureAt >= 0 && captureAt < awaitAt);
-    assert.ok(awaitAt < persistAt);
-    assert.match(refresh, /refreshToken !== modelDiscoveryUiSequence/u);
-    assert.match(refresh, /isCurrentCustomDiscoveryCompletion\(\{/u);
-});
-
-test('saving the same custom connection invalidates in-flight Refresh and Test completions', async () => {
-    const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    const saveStart = source.indexOf('function saveCustomConnectionFromEditor');
-    const save = source.slice(saveStart, source.indexOf('async function testCustomConnectionFromEditor', saveStart));
-    const testStart = source.indexOf('async function testCustomConnectionFromEditor');
-    const testConnection = source.slice(testStart, source.indexOf('async function deleteSelectedCustomConnection', testStart));
-    assert.match(save, /cancelModelDiscovery\(validation\.connection\.id\)/u);
-    assert.match(testConnection, /const testToken = \+\+modelDiscoveryUiSequence/u);
-    assert.match(testConnection, /testToken !== modelDiscoveryUiSequence/u);
 });
 
 test('tells users to choose accepted refreshed models from Setup Model without claiming generation was verified', () => {

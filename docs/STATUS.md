@@ -1,99 +1,63 @@
 # v3 status
 
+Updated 2026-12-09. Target branch: `codex/v3`. No v3 release, main merge or installed runtime change.
+
 ## Objective
-Straightforward scene image generation: configure once, generate in chat; preserve the full engineering/security audit and deliver all six approved UI concepts.
+
+Configure once, then illustrate a message or selected passage with one click. Five built-ins plus Custom API, global character/persona avatars and Gallery; no appearance/story/cinematic tools. All six approved UI concepts remain in release scope.
 
 ## Current milestone
-Retained M1a/M1b media, response, logging and persistence safeguards after merged [PR #17](https://github.com/owler-tavern/context-image-generation/pull/17). Gallery/avatar/previous-image reads are validated and bounded; previews have private lazy blob ownership; scene retries are bounded and namespace-aware; saved catalogs refuse growth beyond their cap; debug output is opt-in. Verification passed: 1,164 Node tests and 62 Chromium browser cases; independent scoped reviews found no remaining P1/P2. Publication is tracked in the v3 pull requests. M0.5 now has its first fully converted source-consuming file. M2 and the six approved UI concepts remain ahead; no release or installed-extension change.
+
+M2 removal and M3 saved setup/references are implemented. The full local Node suite passed **632/632**; the full Chromium suite passed **94/94**. An additional retired-provider conversion browser regression passed; the resulting suite has 97 cases including the final Gallery edge regressions. Publication and exact-head CI follow. M4 run UI and explicit Retry are next.
+
+| Milestone | Status |
+| --- | --- |
+| M0 baseline/release path | Branching decided; current LinkAPI settings/route captured read only. Asset footprint and live host/provider acceptance remain release gates |
+| M0.5 harness/conversions | Original 29-file entrypoint-source gate closed: zero Node test references to `index.js`; behavior replacements and obsolete suites documented |
+| M1 retained safeguards | Response/media/catalog limits, private credentials, safe notifications, paid-result recovery, indeterminate saves, bounded persistence and diagnostics implemented; gateway system authority and DNS/backend evidence remain open |
+| M2 scope reduction | Implemented and tested: retired modules/jobs/presets removed, historical data inert, Gallery-only ownership transactions |
+| M3 saved setup/references | Implemented and tested in the simulated host: catalogs, model preferences, additive migrations, ordered references and generation record writing |
+| M4–M8 | Ahead: run UI/Retry, viewer, correction, Details, live acceptance/release |
 
 ## Completed
-- Merged PR #17 after rechecking its exact head and all four green CI checks.
-- Retained Gallery/avatar/previous-image reads validate known same-origin host paths before I/O, refuse redirects and active content, stream at most 32 MiB and canonicalize supported raster MIME from bytes. Gallery/viewer images use validated object URLs with lazy loading, 64 MiB payload accounting, 12 retained slots, at most two reads and explicit abort/revoke cleanup. These bounds do not claim a cap on total browser heap or decoded pixels.
-- Retained scene persistence retries allow at most five automatic attempts with 1.5/3/6/12/24-second backoff. Chat switches cancel old work; an explicit Troubleshooting action restarts eligible work. Bookkeeping is capped at 128 keys; only explicit manual retry may reclaim inactive history at capacity. Pending records are never discarded on exhaustion.
-- Scene pending records use captured character/group identity, compare complete expected records before replacement/removal, and preserve newer state. Trusted baseline state permits valid retry after rollback; ambiguous historical records stay preserved/inert. New image delivery retires older pending scene work only when the same artifact receipt confirms its replacement scene state. Same-chat writes serialize through actual settlement without blocking other chats.
-- Retained host generation responses now use 48 MiB success / 64 KiB error reads, strict UTF-8/JSON and pre-truncation credential redaction. Host compatibility source reads are bounded to 4 MiB. No automatic generation deadline or paid retry was introduced.
-- Saved model mutations refuse growth above 1,000 per provider/connection without evicting records or changing the selected model. Oversized existing collections remain readable and can shrink. Refused refreshes do not publish success/evidence.
-- Extension diagnostic logs are off by default. Opt-in logs contain fixed event names, allowlisted categories and numeric HTTP status only; raw errors, prompts, image bytes, paths and credential fields are omitted. Browser/host-owned console output is outside this logger.
-- Local HTTP warnings aggregate catalog and all configured generation method origins. Intentional loopback routes remain supported. Host verification tooling requires explicit trusted-source acknowledgment; backups use unique directories directly under the system temporary directory, tested with fixture rollback. No actual host was patched/executed.
-- Fully replaced the avatar source contract with real-entry character/persona payload, global-off, unsupported-reference and legacy-event browser coverage. One of the original 29 source-consuming files is complete; 28 still have remaining seams. Two further startup/Gallery source assertions have browser replacements. The M0.5 gate remains open.
-- Merged PR #16 after rechecking its exact head and all four green CI checks. Its browser teardown race was fixed by waiting for terminal generation state; all eight new cases passed three repetitions.
-- Capture the selected provider/custom credential from original settings into a WeakMap keyed by the captured settings object. General snapshots omit provider_keys, linkapi_key and custom_connection_keys before cloning, fail closed on uncloneable settings, and have no enumerable active credential/proxy URL. Private state is released when provider dispatch actually settles.
-- Provider errors scrub active credentials/proxy URLs before truncation, including raw, JSON-escaped and percent-encoded forms and common query credentials. Fresh errors omit upstream cause/response/stack; only HTTP status integers and recognized provider codes survive. Repeated normalization retains host error attribution.
-- All extension notification calls use one per-call text-escaping wrapper. Verified against pinned development-only Toastr 2.1.4: hostile message/title text stays literal, while host notifications and global options remain unchanged. Installed-host Toastr version remains unverified.
-- Saved built-in key inputs remain blank with placeholders; blank Save preserves the key and explicit Remove saved API key clears both LinkAPI stores across reload. Added settings-backup disclosure and keyboard/touch-friendly clear control. Custom Images and Gemini, plus LinkAPI, retain selected-key authentication in intercepted real-entry browser flows.
-- Merged PR #15 after rechecking its exact head, independent review, and all four green Node/browser CI checks. Paid-image recovery contracts 8–9 are on codex/v3; the session-only and admission limits remain documented in docs/v3/paid-image-recovery.md.
-- Replaced overlapping HTML/summary parsing with forward scanning, precomputed boundaries, and amortized omission-stack removal. Inputs over the per-source cap fail before cleanup or paid dispatch with a fixed actionable error; stored chat text is unchanged.
-- Provider/adapter/catalog/transport/native-parser reads require own entries. Provider metadata drops dangerous keys; model-record, selected-connection, credential and discovery-state accessors guard own containers/entries. Forbidden persisted map keys are not written; inherited settings cannot become a custom route.
-- Added private pending-image ownership before paid dispatch, canonical MIME/file checkpoints, stable artifact IDs, exact captured-chat/Gallery readback receipts, and save retries without provider calls. Download retains recovery ownership.
-- Delivery waits 15 seconds before becoming save-indeterminate and releasing its generation slot. The unresolved write retains its chat fence and bytes until actual settlement; stale/late work cannot attach after a chat lifecycle change.
-- Recovery controls are independent of optional Gallery settings, keyboard accessible and checked at 320/768/1024/1440 pixels. Unsaved bytes are session-only, with reload/leave warnings and teardown cleanup.
-- Store admission is four entries / 96 MiB including conservative UTF-16 base64 and metadata accounting. A maximum 32 MiB decoded result needs about 85.4 MiB reserved, so only one worst-case request fits at once; after a small result shrinks, another may fit. Capacity exhaustion refuses before spending and never evicts a visible image.
-- Own Gallery mutations and confirmation writes are serialized through actual settlement. Destructive Gallery actions are blocked while recovery images are retained. This does not serialize unrelated host/extensions or other browser clients.
-- Implemented byte-first raster detection for missing/generic/mislabelled supported types, while retaining rejection of active/unsupported labels and unknown bytes. Carried canonical MIME through retained Gemini/OpenAI adapters, host upload extension and Gallery metadata.
-- Direct Custom OpenAI-compatible generation now uses 48 MiB success JSON / 64 KiB error reads with strict UTF-8/JSON and fixed safe errors; no generation timeout or paid retry was added.
-- Merged PR #13 after rechecking its exact head, independent review and four green checks.
-- Recorded Sarath's December 9 decision: keep v3 separate, eventually deprecate v2.5, and merge v3 to main at M8 as a direct 1.7.1-to-3.0.0 upgrade. M3 requires both 1.7.1 and 2.5.0 migration fixtures. Earlier security releases, if needed, come from codex/v2.5 as 2.5.x; do not harden M2-retired paths in v3.
-- Added an asset relocation plan with exact sizes and SHA-256 for all six PNGs. External asset publication, current-tree removal and measured clone/history cleanup remain unexecuted gates.
-- Merged PR #12 after rechecking its exact head, independent review and four green checks.
-- Added returned-image URL validation before I/O and at each visible redirect: HTTPS, no userinfo/ambiguous input, normalized private/local literal/name blocks. Browser requests omit cookies and referrer. Hidden or already-followed redirects fail closed.
-- Removed the ancillary image downloader's automatic deadline. Reused bounded owned response storage and shared canonical raster validation; cancellation handles stalled reads and discards late responses. Artifact-specific byte caps and active cancellation cannot be enlarged/overridden by download options.
-- Bounded catalog responses (2 MiB), built-in error responses (64 KiB), incoming catalog count (5,000), and discovery time (15 seconds, including async parsers). Credentialed discovery rejects redirects. Invalid or partial results preserve saved models; Custom API model IDs share the existing persistence validation boundary.
-- Added browser assertions proving same-origin cookies and private-page referrer are omitted and an opaque redirect does not request its private destination. Updated the no-spend fixture to a real streamed Response without weakening its assertions.
-- Merged PR #11 after rechecking its exact head and all four green checks.
-- Expanded Chromium coverage from one to 15 behavior cases: registered wand/slash and aliases; rendered-message injection; settings save/reload and canonical legacy-avatar migration; cancellation; provider failure; stale message/chat Gallery recovery; selected passage across a menu; setup readiness/ARIA/focus; inert old auto-generation preferences.
-- Fixed the observed Cancel-as-network-error bug. Coordinator-owned cancellation carries an explicit typed result through normalization, shows an informational notice and does not create a Setup issue. Unrequested pre-commit aborts and post-commit save failures remain failures. Added a non-cooperating provider regression proving late results cannot deliver after cancellation and waiting for the coordinator's operation slot to drain.
-- Replaced four source-text tests only after browser equivalents passed. Kept remaining security/retirement guards; inventoried all 29 original source-consuming files, including the Gallery test that evaluates production code rather than merely matching text.
-- Initial M0.5 slice: Playwright Chromium loads the real extension/settings in an isolated stub host, changes a saved preference, checks the empty-message guard and completes one simulated wand request through upload, attachment, chat save and metadata readback. Unexpected requests fail the test. Added a separate browser CI job and locked development dependencies; no runtime dependencies.
-- Initial M1a slice: extracted the shared bounded/cancellable response reader so retained LinkAPI no longer imports the retiring native adapters. The reader owns bounded storage; native LinkAPI JSON/error reads are bounded and malformed JSON is rejected without body disclosure. Native request shape is preserved.
-- Artifact decoder now permits only supported raster signatures/MIMEs (PNG, JPEG, GIF, WebP, AVIF), canonicalizes `image/jpg` to `image/jpeg`, and rejects active/unknown declared types even when bytes resemble a raster file.
-- Synced the implementation checkout to merged PR #10 (`3f75660`), including pre-dispatch recovery capacity and Gallery-only clear contracts. Paid-image admission/recovery is now implemented below; the Gallery-only legacy clear replacement remains M2 work.
-- Reproduced the starting suite: **989 passed, 0 failed** on December 8, 2026.
-- Captured an allowlisted installed-settings baseline without credentials: LinkAPI, model `gemini-nano-banana-2.1-c`, transport `sillyTavernGeminiProxy`, `use_avatars: true`, `use_previous_image: false`. This records configuration, not a new live-generation verification; host version remains to be captured.
-- Created `codex/v3` from `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving the selected-passage/menu-click fix.
-- Fixed inherited evidence expiry in [a24f157](https://github.com/owler-tavern/context-image-generation/commit/a24f157f0b57e17ea7c64d057ee71055953a6281). Static built-in/official-docs contracts and configured declarations no longer expire; sanitized probes retain a 90-day TTL and reject future timestamps. Existing shape/revision/confirmation protections remain.
-- Added eight lifetime regressions; updated the stale observation fixture to sanitized-probe evidence.
-- Prepared the complete v3 implementation plan, all 20 audit-ID dispositions, the accepted target ADR and six approved PNG concepts. The six UI features remain planned.
+
+- Foundation work through [PR #18](https://github.com/owler-tavern/context-image-generation/pull/18). Prior detailed evidence is retained in [pre-M2 status](v3/history/pre-m2-status.md); full audit traceability remains in [the plan](V3_IMPLEMENTATION_PLAN.md).
+- Physically removed appearance, story, cinematic, director, iteration and outfit runtime modules/loaders/jobs. Historical settings/chat metadata/files remain opaque and unchanged. Retained scene save/readback helpers were split out; new generation does not infer story state or retire old pending work without a confirmed replacement-state receipt.
+- Gallery clear/delete/trim only read historical ownership. Protected records, including inline associations and pending-operation dependencies, move into `legacy_gallery_archive` without appearance writes, migration uploads or deleting files. Unconfirmed saves retain originals for explicit session Restore; lossless/idempotent restoration handles missing IDs, conflicts and existing archives without duplicating moved payloads.
+- Active registry is Google AI Studio, OpenRouter, OpenAI, LinkAPI and TokenReply. Retired selections stay inactive. Explicit compatible conversion creates a disabled, credential-free Custom draft; explicit key clearing touches only that retired provider.
+- Connection, Preferences and Gallery tabs; saved connection/model choices and per-model image preferences. Global avatar intent wins over preserved split flags. Unsupported options remain saved but are omitted from requests.
+- Automatic 24-hour catalog freshness, manual Refresh, coalescing, revision checks and failure backoff. Last-good/manual/selected records survive failures and partial listings. Admission is 1,000 records / 2 MiB growth per connection; reads/pagination share 2 MiB / 5,000 entries / 15 seconds. Custom gateways without catalogs stay manual-only. No paid probes, automatic selection or host-key copying.
+- Google/OpenRouter use the host-owned status bridge, with its partial-inventory limitations disclosed. Unknown host IDs get a configured adapter only after explicit selection, without optional capability claims. Complete upstream listing needs compatible host support.
+- Reference order: clicked speaker, active character, persona, remaining group members, then optional previous image. Deduplicate/cap before reads; no cast heuristics. Missing optional images produce a notice. Opt-out during a held read strips bytes before dispatch; later opt-in cannot add uncaptured sources.
+- Generation record schema 1 writes bounded cleaned scene, artifact/origin, labels/IDs, requested/dispatched options, actual dimensions or null, outcome and reference descriptors. It excludes full chat/system text, keys and image bytes. Replay/Retry remains M4; Details rendering remains M7.
+- Current sanitized installed baseline: LinkAPI `gemini-nano-banana-3-c`, Gemini proxy, avatars on, previous image off, 16:9, saved 2K. An exact mocked real-entry regression preserves its route after refresh/reload, sends both avatars and 16:9, and retains 2K while omitting the unsupported resolution field. No installed keys/files were copied into tests or changed.
 
 ## Verification
-- Artifact review follow-up: **1,056 Node tests passed**, **21 Chromium cases passed** locally. Independent final Sol review: no remaining P1/P2; 69 focused tests passed and four MIME-delivery browser cases passed independently.
-- Cases include JPEG labelled PNG, WebP without MIME, generic MIME, unsupported/active bytes, both MIME aliases and conflicting declarations, correct chat/Gallery file extensions, response overflow, malformed UTF-8/JSON, error-body privacy and empty-result classification.
-- Six PNG asset sizes/SHA-256 were independently checked. The asset move remains a plan, not an upload/removal or a clone-size reduction. Browser delivery tests inspect upload arguments/metadata/paths; live host/provider and pixel rendering remain unverified.
-- Download/discovery slice: **1,040 Node tests passed**, **17 Chromium browser tests passed** locally. Independent Sol review: no remaining blocking P1/P2 after correcting credentialed discovery redirects and custom-ID preservation; its 75 focused tests and both new browser checks passed.
-- The first full run exposed one JSON-only test fixture without a bounded response stream. Replaced it with `Response.json` and kept the no-spend assertions; the complete suite then passed.
-- Browser-coverage slice: **1,016 Node tests passed**, **15 Chromium browser tests passed** locally. The count reflects five added cancellation tests and four source tests replaced by browser coverage; no obsolete-feature tests were dropped.
-- Independent Sol review: no remaining P1/P2. Its 32 focused Node tests and 15 Chromium cases passed, including cancellation after commit, unrequested download aborts, persisted settings/Gallery, late response suppression and preservation of Setup error/status behavior. Live host/provider integration remains unverified.
-- Initial foundation full Node suite: **1,015 passed, 0 failed** (26 additional regressions over the 989-test starting baseline).
-- `npm run test:browser`: **1 passed** in Chromium on Windows; real entry/settings modules, simulated provider/host storage. Linux Chromium and Node jobs also passed in both [PR CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48229759963) and [branch CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48229746587) for implementation commit `a1d19d7`.
-- `npm audit --audit-level=high`: **0 vulnerabilities** in the locked development dependencies.
-- Independent Sol review found stream-buffer retention and provider-error privacy/category issues; implementation was revised with small/aliased/empty-chunk, escaped-key and 200/403 policy-through-dispatch regressions. Browser preference assertion compares saves against the post-startup baseline. Final independent review found no remaining P1/P2 in this slice; 42 focused tests and the browser flow passed independently. Private error classification is capped at 4 KiB before normalization.
-- Baseline [CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48129647742): 942 pass / 39 fail / 981 total.
-- Hotfix focused tests: 18/18 pass. Full local suite: **989 passed, 0 failed**.
-- Hotfix [GitHub CI](https://github.com/owler-tavern/context-image-generation/actions/runs/48131637457) succeeded for `a24f157f0b57e17ea7c64d057ee71055953a6281`.
-- Independent hotfix source review: no blockers; correctness, security invariants, boundary cases and regressions passed review.
-- Independent plan/ADR review: all five ENG and fifteen SEC findings and all six UX concepts covered; no blockers. Clarified replay/preview cache limits and legacy correction fallback before publication.
-- Planning package links, asset paths, audit-ID coverage and docs-only diff are checked before publication. No runtime or workflow change is part of the subsequent planning commit.
 
-## Failures / open issues
-- M0.5 remains partial: five individual source tests and two further assertions now have behavior replacements; avatar-toggle.contract.test.mjs is the first fully converted file. The remaining 28 original files still contain open seams. The browser fixture proves simulated host behavior, not real host persistence or provider quality. No M2-retired path is silently dropped.
-- M1a retained response/catalog bounds and multi-method local HTTP warnings are implemented. DNS-aware host/network enforcement and remaining host-boundary acceptance are still open; browser destination checks cannot prove DNS resolution or host-side proxy policy. The unused legacy OpenAI helper and M2-retired readers are assigned to removal rather than duplicate hardening.
-- M0 release order is decided. The planning-image clone footprint remains open under the asset relocation plan; no asset upload/removal, main merge/tag or history rewrite has occurred.
-- The original failed workflow is historical; its inherited failures are fixed on v3. Git CLI push was rejected because its credentials belong to a different account; publication used the connected GitHub account with repository write permission.
-- Audit rows remain open until independently fixed or removed with regression evidence. The verified paid-image recovery and scene-parser slices do not close all of M1b. SEC-LOW-2 remains partial until M2 makes historical appearance/chat-canon paths inert and secures any retained read-only ownership lookup. No claim of full security closure.
-- Installed LinkAPI model/transport/avatar preferences are captured above. Host version, live generation, provider dimensions/likeness and correction quality remain unverified by the agent. The user's working LinkAPI flow remains the regression baseline.
-- Installed extension/host binaries and original local audit file are unchanged. Release manifest still says 2.5.0; v3.0.0 is the target, not a shipped release.
+- Full local Node suite: **632 passed**, no failures/skips. Obsolete feature suites were removed with their implementations; retained persistence, security, decoding, admission and coordinator behavior remains covered.
+- Full local Chromium suite: **94 passed**, including real-entry generation, cancellation/stale/save recovery, safe media, legacy inertness, catalog/auth/route races, preference round trips, group references and live opt-out. The additional retired-provider inactive/credential-free conversion case passed separately.
+- Source conversion inventory: zero Node test references to `index.js`. Active import traversal found no missing workspace modules; host imports are external. See [inventory](v3/source-test-inventory.md).
+- Independent review identified Gallery restoration preservation issues; corrected with a retained transaction and null-ID/conflict/archive regression. Final scoped review found no remaining P1/P2 after wrapped-settings and captured-record deletion fixes; nine Gallery transaction cases and four Gallery browser cases verify those edges. Desktop/phone keyboard and overflow checks passed; screenshots were inspected and checkbox/mobile layout issues corrected.
+- Publication/CI will be recorded below. No live provider calls, paid quality tests or actual host patch was run.
+
+## Open release gates and limits
+
+- M4–M8 remain ahead. The manifest stays at its current version until the planned v3 release.
+- LinkAPI gateway support for separate native system instructions remains unverified; retain the working shape. Browser destination checks cannot establish DNS-aware backend egress policy. Actual installed host version, persistence, CORS, output dimensions/likeness, touch and quality acceptance remain unverified.
+- Planning PNG clone footprint remains unresolved before main merge; no external asset upload/history rewrite occurred.
+- Unsaved paid-image bytes and unconfirmed Gallery restore history are session-only. Other host clients are outside this extension's write fences. Media payload limits do not cap total browser heap/decoded pixels.
+- The old shared Git metadata was no longer present. The preserved task checkout was reattached to isolated metadata cloned from verified base `3388130`; installed runtime and original repository metadata were unchanged by that recovery.
 
 ## Decisions
-- Additional M3 requirement: automatically discover/cache new model catalog entries without auto-selection, automatic generation or paid probes. Google/OpenRouter static catalogs still need replacement; the 24-hour freshness interval is a proposed default in the discovery policy.
-- Sarath, 2026-12-09: main upgrades directly from 1.7.1 to 3.0.0 at M8; v2.5 remains separate until eventual deprecation.
-- Sarath, 2026-12-09: detect allowlisted raster MIME from bytes for missing/generic/mislabelled supported raster types; reject active/unsupported content.
-- Sarath, 2026-12-09: Custom API generation response limits are 48 MiB success JSON / 64 KiB error, with strict decoding and no raw-body error disclosure.
-- Detailed setup belongs in Settings/Preferences; normal scene generation remains one click.
-- Keep five providers + Custom API, global character/persona avatars, optional previous image and Preview + Gallery; remove adjacent story/appearance/cinematic tools while preserving inert data.
-- All six UI concepts are in v3 scope, including explicit Retry/correction through the shared kernel per ADR-003.
-- No automatic generation deadline, automatic paid retries, tag-driven spending, destructive legacy purge or new remote analytics.
+
+- Separate `codex/v3`; eventual main upgrade 1.7.1 → 3.0.0 at M8; v2.5 eventually deprecated.
+- Five built-ins plus Custom, global avatars and independent previous image. No replacement story/appearance/cinematic features.
+- No automatic paid retries, generation deadline, swipe/tag spending, host-secret copying, destructive legacy purge or analytics.
+- Intercepted engineering proof is distinct from live acceptance; catalog presence is distinct from route/capability verification.
 
 ## Next action
-Land the reviewed media/persistence safeguards, then finish the native instruction boundary and host-policy acceptance, remaining M0.5 production bridges, and M0 release/asset gates before M2 scope reduction. Retired appearance/visible-canon schedulers and unsafe historical map paths close through M2 removal/read-only reduction, not through this slice. M3 automatic model discovery includes Google, OpenAI, OpenRouter, LinkAPI and Custom API. All six approved UI concepts remain in scope; this recovery slice supplies their required persistence foundation.
+
+Publish and verify M2–M3 on `codex/v3`, then implement M4 run subscription/UI and explicit Retry/replay through the existing kernel and recovery/target fences.
 
 ---
 

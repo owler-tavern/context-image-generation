@@ -8,13 +8,13 @@
                 <div class="cig-pending-list"></div>
             </section>
             <div class="cig-settings-tabs" role="tablist" aria-label="Context Image Generation settings">
-                <button id="cig_settings_tab_setup" class="menu_button" type="button" role="tab" value="setup" data-cig-tab="setup" aria-label="Setup" aria-selected="true" aria-controls="cig_settings_panel_setup" tabindex="0"><span>Setup</span><span id="cig_setup_tab_status" class="cig-setup-tab-status" hidden aria-hidden="true"><i class="fa-solid" aria-hidden="true"></i><span></span></span></button>
+                <button id="cig_settings_tab_setup" class="menu_button" type="button" role="tab" value="setup" data-cig-tab="setup" aria-label="Setup" aria-selected="true" aria-controls="cig_settings_panel_setup" tabindex="0"><span>Connection</span><span id="cig_setup_tab_status" class="cig-setup-tab-status" hidden aria-hidden="true"><i class="fa-solid" aria-hidden="true"></i><span></span></span></button>
                 <button id="cig_settings_tab_preferences" class="menu_button" type="button" role="tab" value="preferences" data-cig-tab="preferences" aria-selected="false" aria-controls="cig_settings_panel_preferences" tabindex="-1">Preferences</button>
-                <button id="cig_settings_tab_images_cast" class="menu_button" type="button" role="tab" value="images-cast" data-cig-tab="images-cast" aria-selected="false" aria-controls="cig_settings_panel_images_cast" tabindex="-1">Characters &amp; Library</button>
+                <button id="cig_settings_tab_images_cast" class="menu_button" type="button" role="tab" value="images-cast" data-cig-tab="images-cast" aria-selected="false" aria-controls="cig_settings_panel_images_cast" tabindex="-1">Gallery</button>
             </div>
             <section id="cig_settings_panel_setup" class="cig-settings-panel" role="tabpanel" data-cig-panel="setup" aria-labelledby="cig_settings_tab_setup">
                 <div class="cig-setup-section">
-                    <h2>Connection</h2>
+                    <h2>Connection</h2><p id="cig_catalog_status" class="cig-setting-help" role="status" aria-live="polite">Models update automatically when this connection is used in Settings. Refresh is also available.</p><section id="cig_retired_provider" hidden><p id="cig_retired_provider_text"></p><button id="cig_convert_retired" type="button" class="menu_button">Create Custom API draft</button><button id="cig_clear_retired_key" type="button" class="menu_button">Clear retired provider key</button></section>
                     <div class="cig-connection-actions">
                         <div class="flex1"><label for="cig_provider">Generate images with</label><select id="cig_provider" class="cig-setting"></select></div>
                         <input id="cig_edit_connection" class="menu_button" type="button" value="Edit connection" />
@@ -67,6 +67,7 @@
                 <div class="cig-setup-readiness"><small id="cig_setup_status" class="cig-setup-status" role="status" aria-live="polite"></small><button id="cig_setup_fix" class="menu_button" type="button" hidden></button><small id="cig_setup_issue" class="cig-setup-issue" role="status" aria-live="polite" style="display: none;"></small><small class="cig-setting-help">Use the wand in chat to generate an image.</small></div>
 
                 <details id="cig_advanced_setup" class="cig_advanced_setup"><summary>Troubleshooting</summary><label class="checkbox_label"><input id="cig_debug_logging" type="checkbox" /><span>Enable diagnostic logging</span></label><small>Logs include fixed event names and status codes, without prompts, image data or credentials.</small><button id="cig_retry_pending_scene_state" class="menu_button" type="button">Retry pending chat saves</button><div id="cig_provider_advanced_container" class="flex-container flexFlowColumn" style="display: none;"><small id="cig_provider_advanced_info" style="display: none; opacity: 0.8;"></small></div><div class="cig_advanced_run_controls"><button id="cig_cancel_generation" class="menu_button" type="button" style="display: none;" disabled>Cancel active generations</button><div class="cig-troubleshooting-actions"><button id="cig_show_preflight" class="menu_button" type="button">Inspect last plan</button><button id="cig_export_diagnostics" class="menu_button" type="button">Export diagnostics</button></div><pre id="cig_preflight_summary" role="status" style="display: none;"></pre></div></details>
+                <button id="cig_settings_done" type="button" class="menu_button">Done — back to chat</button>
             </section>
             <section id="cig_settings_panel_preferences" class="cig-settings-panel" role="tabpanel" data-cig-panel="preferences" aria-labelledby="cig_settings_tab_preferences" hidden>
                 <div id="cig_preferences_image" class="cig-preference-group" data-cig-preference-group="image">
@@ -85,34 +86,21 @@
                     <label id="cig_avatar_reference_option" class="checkbox_label" title="Include character and persona avatars as reference images"><input type="checkbox" id="cig_use_avatars" class="cig-setting" /><span>Use avatar references</span></label>
                     <label class="checkbox_label" title="Include character and persona descriptions in the image prompt"><input type="checkbox" id="cig_include_descriptions" class="cig-setting" /><span>Use character descriptions</span></label>
                     <label id="cig_previous_image_reference_option" class="checkbox_label" title="Use the last generated image as a visual reference"><input type="checkbox" id="cig_use_previous_image" class="cig-setting" /><span>Use the previous image</span></label>
-                    <small class="cig-setting-help">References help the image stay consistent with people and recent scenes.</small>
+                    <small class="cig-setting-help">Avatar references use the character and persona avatars, then group members in host order, within the model limit. Unavailable references are skipped. The previous image is a separate choice.</small>
                 </div>
             </section>
             <section id="cig_settings_panel_images_cast" class="cig-settings-panel" role="tabpanel" data-cig-panel="images-cast" aria-labelledby="cig_settings_tab_images_cast" hidden>
                 <div id="cig_preview_container" class="cig-preview-container flex-container flexFlowColumn" hidden><label for="cig_preview_image">Generated image</label><img id="cig_preview_image" class="cig-preview-image" alt="Generated image preview" /></div>
-                <div id="cig_chat_appearance_sources" class="cig-content-section" aria-live="polite"><h2>Current chat characters</h2><small class="cig-setting-help">Choose Auto, Avatar, or Description for each current identity. These choices are saved in this chat and affect the next wand generation. Settings never generate an image.</small><div id="cig_chat_appearance_sources_list"></div><div id="cig_reference_readiness" hidden></div><div id="cig_chat_cast_corrections"></div></div>
-                <div id="cig_extra_story_tools" class="cig-content-section" aria-labelledby="cig_extra_story_tools_heading">
-                    <h2 id="cig_extra_story_tools_heading">Extra story tools</h2>
-                    <small class="cig-setting-help">Keep the everyday view focused on the wand and character choices. Turn these tools on only when you want their saved moments and extra controls. Nothing is deleted when they are off.</small>
-                    <label class="checkbox_label"><input id="cig_extra_story_tools_enabled" type="checkbox" /><span>Enable extra story tools</span></label>
-                    <div id="cig_extra_story_tools_options" class="cig-extra-story-tools-options" hidden>
-                        <label class="checkbox_label"><input id="cig_extra_story_memory" type="checkbox" /><span>Story Memory</span></label>
-                        <label class="checkbox_label"><input id="cig_extra_appearance_memory" type="checkbox" /><span>Saved Appearance memory</span></label>
-                        <label class="checkbox_label"><input id="cig_extra_cinematic" type="checkbox" /><span>Cinematic suggestions</span></label>
-                        <label class="checkbox_label"><input id="cig_extra_iteration" type="checkbox" /><span>Post-image Improve tools</span></label>
-                        <label class="checkbox_label"><input id="cig_extra_gallery" type="checkbox" /><span>Gallery and library</span></label>
-                        <button id="cig_extra_story_tools_disable_all" class="menu_button" type="button">Turn off all extras</button>
-                    </div>
-                    <small id="cig_extra_story_tools_status" class="cig-setting-help" role="status" aria-live="polite"></small>
-                </div>
-                <div id="cig_story_memory" class="cig-content-section cig-story-memory-entry" hidden><h2>Story Memory</h2><small class="cig-setting-help">Browse this chat's generated moments in story order. Search, favorite, collect, inspect provenance, or review the selected scene before staging it as context for the next wand.</small><div id="cig_story_memory_surface" aria-live="polite"></div></div>
+
+
+
                 <div id="cig_gallery" class="cig-content-section" hidden>
                     <h2>Gallery</h2>
-                    <div id="cig_gallery_container" class="cig_gallery"></div>
+                    <button id="cig_gallery_restore" type="button" class="menu_button" hidden>Restore previous Gallery history</button><div id="cig_gallery_container" class="cig_gallery"></div>
                     <div id="cig_gallery_empty" class="cig_gallery_empty"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>No images yet. Use the wand on any RP message to generate an image.</span></div>
                     <div class="cig-action-row"><button id="cig_clear_gallery" class="menu_button menu_button_icon" type="button" aria-label="Clear Gallery" title="Clear Gallery"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear Gallery</span></button></div>
                 </div>
-                <div id="cig_appearances" class="cig-content-section cig_appearances" hidden><h2>Appearance memory</h2><small class="cig-setting-help">Remember a generated image as a reusable character appearance. Lock a look to protect it from automatic replacement.</small><button id="cig_appearance_remember_latest" class="menu_button" type="button" hidden>Remember latest generated image</button><div id="cig_appearance_list" class="cig_appearance_list" role="list" aria-live="polite"></div><div id="cig_appearance_empty" class="cig_gallery_empty"><i class="fa-solid fa-user-pen" aria-hidden="true"></i><span>No saved appearances yet. Generate an image, then use Remember latest generated image here.</span></div></div>
+
             </section>
         </div>
     </div>

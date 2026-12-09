@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { createGenerationPlan } from '../lib/generation-plan.js';
 import { createTransportRegistry, dispatchProviderRoute } from '../lib/providers/dispatch.js';
 import { migrateProviderSettings } from '../lib/providers/settings-migration.js';
@@ -143,18 +142,6 @@ test('migration keeps only exact non-secret experimental preflight route keys', 
     assert.doesNotMatch(JSON.stringify(migrated.experimental_model_preflight), /secret/i);
 });
 
-test('Setup replaces experimental consent with an explicit model method and normal generation intent', async () => {
-    const [settings, index, guide] = await Promise.all([
-        readFile(new URL('../settings.html', import.meta.url), 'utf8'),
-        readFile(new URL('../index.js', import.meta.url), 'utf8'),
-        readFile(new URL('../DEVELOPER_GUIDE.md', import.meta.url), 'utf8'),
-    ]);
-    assert.doesNotMatch(settings, /cig_experimental_preflight|Allow experimental text-only generation/);
-    assert.match(settings, /id="cig_model_method"/);
-    assert.match(index, /experimental_model_preflight/);
-    assert.match(index, /preflightAccepted/);
-    assert.doesNotMatch(index, /cig_experimental_preflight|clearExperimentalPreflightForRoute|clearExperimentalPreflightForProvider/);
-});
 
 test('experimental consent survives legacy and canonical OpenAI transport aliases after reload', () => {
     const legacy = { providerId: 'linkapi', modelId: 'gpt-image-2-c', transportId: 'openAiImages' };

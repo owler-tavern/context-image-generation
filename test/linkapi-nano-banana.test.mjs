@@ -9,7 +9,7 @@ import { createGenerationPlan } from '../lib/generation-plan.js';
 import { buildGenerationMessages, FINAL_SCENE_CONSTRAINT } from '../lib/rp/reference-message-parts.js';
 import { dispatchProviderRoute } from '../lib/providers/dispatch.js';
 import { buildLinkApiNanoRequest, parseLinkApiNanoResponse } from '../lib/providers/linkapi-gemini-native.js';
-import { readProviderResponseBytes } from '../lib/providers/native-hosted.js';
+import { readProviderResponseBytes } from '../lib/providers/http-response.js';
 
 const MODEL = 'gemini-nano-banana-2.1';
 const TRANSPORT = 'linkapi-gemini-native';

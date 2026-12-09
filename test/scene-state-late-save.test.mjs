@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { persistAcceptedSceneState } from '../lib/rp/scene-generation.js';
+import { persistAcceptedSceneState } from '../lib/scene-generation/scene-persistence.js';
 
 function deferred() {
     let resolve, reject;

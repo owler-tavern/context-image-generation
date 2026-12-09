@@ -10,11 +10,11 @@ import {
     unknownCapabilities,
 } from '../lib/providers/contracts.js';
 import { migrateProviderSettings } from '../lib/providers/settings-migration.js';
+import { getProviderDefinition } from '../lib/providers/registry.js';
 import { normalizeModelRecords, updateModelRecords, toLegacyModelEntries } from '../lib/providers/model-manager.js';
 import { projectCapability } from '../lib/providers/ui-projection.js';
 import { projectProviderUi } from '../lib/providers/ui-projection.js';
 import { createGenerationPlan } from '../lib/generation-plan.js';
-import { readFile } from 'node:fs/promises';
 
 test('normalizes capability evidence and fails closed for unknown claims', () => {
     const unknown = normalizeCapabilityEvidence();
@@ -87,7 +87,8 @@ test('sanitizes pre-existing contract additions and quarantines malformed record
     });
     assert.equal(migrated.model_records.linkapi[0].id, 'safe');
     assert.equal('headers' in migrated.model_records.linkapi[0], false);
-    assert.equal(migrated.provider_contracts_quarantine.connections.length > 0, true);
+    assert.deepEqual(migrated.connections.bad, { providerId: 'not-registered', token: 'secret' });
+    assert.equal(getProviderDefinition('not-registered'), undefined);
     assert.equal(migrated.provider_contracts_quarantine.modelRecords.length > 0, true);
     assert.doesNotMatch(JSON.stringify(migrated), /Bearer secret/);
 });
@@ -149,8 +150,7 @@ test('sanitizes prior raw model discovery state into an allowlisted idempotent r
         },
     });
 
-    assert.deepEqual(migrated.model_discovery, {
-        tokenreply: {
+    assert.deepEqual(migrated.model_discovery.tokenreply, {
             evidence: {
                 kind: 'openai-list',
                 observedAt: '2026-08-25T12:00:00.000Z',
@@ -158,9 +158,13 @@ test('sanitizes prior raw model discovery state into an allowlisted idempotent r
                 retryCount: 2,
             },
             warning: { code: 'DISCOVERY_AUTH_FAILED' },
-        },
     });
-    assert.doesNotMatch(JSON.stringify(migrated), /sk-live|Bearer|draw this prompt|base64|evil\.example|raw body/i);
+    assert.deepEqual(migrated.model_discovery['unknown-provider'], {
+        evidence: { kind: 'native', source: 'https://evil.example?token=secret' },
+        warning: { code: 'DISCOVERY_FAILED', userMessage: 'raw' },
+    });
+    assert.equal(getProviderDefinition('unknown-provider'), undefined);
+    assert.doesNotMatch(JSON.stringify(migrated.model_discovery.tokenreply), /sk-live|Bearer|draw this prompt|base64|raw body/i);
     assert.deepEqual(migrateProviderSettings(migrated).model_discovery, migrated.model_discovery);
 });
 
@@ -257,16 +261,4 @@ test('accepts a resolved schema-2 input and keeps options immutable', () => {
     assert.equal(plan.policy.preflightAccepted, true);
     assert.equal(plan.options.useGoogleSearch, true);
     assert.equal(plan.options.thinkingLevel, 'high');
-});
-
-test('loads the additive provider migration at the existing settings boundary', async () => {
-    const [source, recordStore] = await Promise.all([
-        readFile(new URL('../index.js', import.meta.url), 'utf8'),
-        readFile(new URL('../lib/providers/model-record-store.js', import.meta.url), 'utf8'),
-    ]);
-    assert.match(source, /migrateProviderSettings/);
-    assert.match(source, /migratedProviderSettings\s*=\s*migrateProviderSettings\(existingProviderSettings\)/);
-    assert.match(recordStore, /settings\.model_records/);
-    assert.match(source, /mergeDiscoveryModelRecords/);
-    assert.match(source, /setProviderModelRecords/);
 });

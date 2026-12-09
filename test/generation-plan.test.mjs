@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationPlan } from '../lib/generation-plan.js';
 import { buildReferenceMessageParts } from '../lib/rp/reference-message-parts.js';
-import { buildSceneGenerationSnapshot } from '../lib/rp/scene-generation.js';
 import { projectReferenceReceipt } from '../lib/rp/reference-receipt.js';
 
 const baseInput = {
@@ -38,7 +37,7 @@ test('creates an immutable plan snapshot and trims only to a known positive refe
     assert.equal(plan.prompt.sourceMessage, 'Ava enters the room.');
     assert.equal(plan.options.aspectRatio, '1:1');
     assert.equal(plan.references.length, 2);
-    assert.equal(plan.references[0].id, 'look:ava');
+    assert.equal(plan.references[0].id, 'avatar:ava');
     assert.equal(Object.isFrozen(plan), true);
     assert.equal(Object.isFrozen(plan.prompt), true);
     assert.throws(() => { plan.prompt.focusText = 'changed'; }, TypeError);
@@ -47,28 +46,6 @@ test('creates an immutable plan snapshot and trims only to a known positive refe
 test('accepts Director as a first-class generation invocation', () => {
     const plan = createGenerationPlan({ ...baseInput, id: 'director-invocation', invocation: 'director' });
     assert.equal(plan.invocation, 'director');
-});
-
-test('Director overrides are captured in the immutable provider-facing scene plan while selection remains focus', () => {
-    const snapshot = buildSceneGenerationSnapshot({
-        selectedPassage: 'Ava raises the lantern.',
-        clickedMessage: { mes: 'Ava raises the lantern in the observatory.' },
-        recentContext: [],
-        settings: { framing_preference: 'wide', continuity_strength: 'strong', custom_visual_instruction: 'blue hour' },
-    });
-    const plan = createGenerationPlan({
-        ...baseInput,
-        id: 'director-overrides',
-        invocation: 'director',
-        prompt: { ...baseInput.prompt, sourceMessage: 'Ava raises the lantern in the observatory.', focusText: 'Ava raises the lantern.' },
-        scene: { sourcePassage: snapshot.sourcePassage, prompt: snapshot.prompt, state: snapshot.state, inspection: snapshot.inspection },
-        options: { ...baseInput.options, framing: 'wide', continuity: 'strong', visualDirection: 'blue hour' },
-    });
-    assert.equal(plan.scene.sourcePassage, 'Ava raises the lantern.');
-    assert.equal(plan.prompt.focusText, 'Ava raises the lantern.');
-    assert.equal(Object.hasOwn(plan.options, 'framing'), false);
-    assert.equal(Object.hasOwn(plan.options, 'continuity'), false);
-    assert.equal(Object.hasOwn(plan.options, 'visualDirection'), false);
 });
 
 test('captures an immutable complete route snapshot', () => {
@@ -125,41 +102,12 @@ test('unknown caps admit no references and preserve omission reasons', () => {
     });
     assert.deepEqual(plan.references, []);
     assert.deepEqual(plan.referenceOmissions.map((item) => [item.candidate.id, item.reason]), [
-        ['look:ava', 'unknown-cap'],
         ['avatar:ava', 'unknown-cap'],
         ['scene:old', 'unknown-cap'],
     ]);
 });
 
-test('plan creation ranks candidates before applying the provider cap', () => {
-    const plan = createGenerationPlan({
-        ...baseInput,
-        references: [
-            baseInput.references[2],
-            baseInput.references[1],
-            baseInput.references[0],
-        ],
-    });
-    assert.deepEqual(plan.references.map((reference) => reference.id), ['look:ava', 'avatar:ava']);
-    assert.deepEqual(plan.referenceOmissions.map((item) => [item.candidate.id, item.reason]), [
-        ['scene:old', 'provider-cap'],
-    ]);
-});
 
-test('final plan rebuild preserves cap omission provenance for the receipt', () => {
-    const provisional = createGenerationPlan({ ...baseInput, id: 'provisional-receipt' });
-    const final = createGenerationPlan({
-        ...baseInput,
-        id: 'final-receipt',
-        references: provisional.references,
-        availableReferenceIds: provisional.references.map((reference) => reference.id),
-        referenceOmissions: provisional.referenceOmissions,
-    });
-    const receipt = projectReferenceReceipt(final);
-    assert.deepEqual(receipt.used.map((entry) => entry.label), ['Ava', 'Ava']);
-    assert.deepEqual(receipt.omitted, [{ label: 'Selected source', source: 'previous image', reason: 'this model accepts 2 image references' }]);
-    assert.equal(receipt.modelMax, 2);
-});
 
 test('zero-capability routes receive no references and retain provider-agnostic plan fields', () => {
     const plan = createGenerationPlan({
@@ -171,64 +119,8 @@ test('zero-capability routes receive no references and retain provider-agnostic 
     assert.equal(plan.policy.idempotencyKey, 'manual:plan-1');
 });
 
-test('saved canon references enter the plan only for a positively capped reference route', () => {
-    const canonSnapshot = { references: [{ id: 'look:gallery:ava', role: 'identity-look', identityId: 'character:ava.png', assetId: 'asset:gallery:ava' }], assets: {}, omissions: [], continuityRevision: 'canon-v1-a' };
-    const capped = createGenerationPlan({
-        ...baseInput,
-        references: [],
-        canonSnapshot,
-        provider: { ...baseInput.provider, capabilities: { referenceImages: { maxCount: 1 } } },
-    });
-    assert.deepEqual(capped.references.map((reference) => reference.id), ['look:gallery:ava']);
 
-    const unknown = createGenerationPlan({
-        ...baseInput,
-        references: [],
-        canonSnapshot,
-        provider: { ...baseInput.provider, capabilities: { referenceImages: {} } },
-    });
-    assert.deepEqual(unknown.references, []);
-});
 
-test('consumes one immutable canon snapshot and ignores the removed appearance-library path', () => {
-    const canonSnapshot = {
-        references: [{ id: 'look:chat', role: 'identity-look', identityId: 'character:ava.png', assetId: 'asset:chat' }],
-        assets: { 'asset:chat': { id: 'asset:chat', url: '/canon/chat.png', mimeType: 'image/png' } },
-        omissions: [{ identityId: 'character:broken', lookId: 'look:missing', assetId: 'asset:missing', reason: 'missing-look' }],
-        continuityRevision: 'canon-v1-chat',
-    };
-    const plan = createGenerationPlan({
-        ...baseInput,
-        references: [{ id: 'avatar:ava', role: 'host-avatar', identityId: 'character:ava.png', assetId: 'asset:avatar' }],
-        canonSnapshot,
-        appearanceLibrary: {
-            identities: { old: { id: 'old', activeLookId: 'look:wrong', looks: [{ id: 'look:wrong', assetId: 'asset:wrong' }] } },
-            assets: { 'asset:wrong': { id: 'asset:wrong', url: '/wrong.png' } },
-        },
-    });
-    canonSnapshot.references[0].id = 'mutated';
-    assert.deepEqual(plan.references.map((item) => item.id), ['look:chat', 'avatar:ava']);
-    assert.equal(plan.continuityRevision, 'canon-v1-chat');
-    assert.equal(plan.referenceAssets['asset:chat'].url, '/canon/chat.png');
-    assert.deepEqual(plan.referenceOmissions.at(-1), canonSnapshot.omissions[0]);
-    assert.equal(Object.isFrozen(plan.referenceAssets), true);
-});
-
-test('ignores retired outfit inputs while retaining the immutable visible reference plan', () => {
-    const referencePlan = { modelLimit: { maxReferences: 1, used: 1, remaining: 0 }, selected: [{ id: 'look:ava' }], omitted: [] };
-    const plan = createGenerationPlan({
-        ...baseInput,
-        id: 'outfit-plan',
-        referencePlan,
-        activeOutfits: [{ identityId: 'character:ava', identityLabel: 'Ava', outfit: { name: 'Travel', items: ['blue coat'] } }],
-        prompt: { ...baseInput.prompt, outfitText: '[Active outfits]\nAva — Travel: blue coat.' },
-    });
-    referencePlan.selected[0].id = 'changed';
-    assert.deepEqual(plan.referencePlan, { modelLimit: { maxReferences: 1, used: 1, remaining: 0 }, selected: [{ id: 'look:ava' }], omitted: [] });
-    assert.equal('activeOutfits' in plan, false);
-    assert.equal('outfitText' in plan.prompt, false);
-    assert.equal(Object.isFrozen(plan.referencePlan), true);
-});
 
 test('retains the bounded scene interpretation on the provider-facing plan', () => {
     const plan = createGenerationPlan({
@@ -246,52 +138,41 @@ test('retains the bounded scene interpretation on the provider-facing plan', () 
     assert.equal(Object.isFrozen(plan.scene), true);
 });
 
-test('Director cast overrides become bounded provider prompt, reference, and inspection provenance', () => {
-    const plan = createGenerationPlan({
-        ...baseInput,
-        id: 'director-cast-plan',
-        invocation: 'director',
-        identities: [
-            { id: 'character:ava', label: 'Ava', kind: 'character' },
-            { id: 'character:rowan', label: 'Rowan', kind: 'character' },
-        ],
-        references: [
-            { id: 'look:ava', role: 'identity-look', identityId: 'character:ava', assetId: 'asset:ava', label: 'Ava' },
-            { id: 'look:rowan', role: 'identity-look', identityId: 'character:rowan', assetId: 'asset:rowan', label: 'Rowan' },
-        ],
-        provider: { ...baseInput.provider, capabilities: { referenceImages: { maxCount: 2 } } },
-        prompt: { ...baseInput.prompt, sourceMessage: 'Ava and Rowan meet.' },
-        scene: {
-            sourcePassage: 'Ava and Rowan meet.',
-            prompt: 'Ava and Rowan meet.\nPresent cast: Rowan.\nComposition priority: Rowan.\nDo not depict: Ava.',
-            state: { schema: 1, sceneFacts: { cast: [{ identityId: 'character:rowan', label: 'Rowan' }] } },
-            inspection: { title: 'Scene interpretation', confidence: 'high', lines: ['Cast correction: Rowan focused; Ava excluded.'], warnings: [] },
-            castOverrides: [{ identityId: 'character:ava', action: 'exclude' }, { identityId: 'character:rowan', action: 'focus' }],
-        },
-        options: { ...baseInput.options, castOverrides: [{ identityId: 'character:ava', action: 'exclude' }, { identityId: 'character:rowan', action: 'focus' }] },
+
+
+test('reference plan selection order and cap are authoritative without cast heuristics', () => {
+    const references = [
+        { id: 'a', role: 'host-avatar', identityId: 'a', assetId: 'a' },
+        { id: 'b', role: 'host-avatar', identityId: 'b', assetId: 'b' },
+        { id: 'previous', role: 'legacy-previous', assetId: 'previous' },
+        { id: 'old-look', role: 'identity-look', assetId: 'old' },
+    ];
+    const plan = createGenerationPlan({ ...baseInput, references,
+        prompt: { sourceMessage: 'Only A appears.' },
+        options: { castOverrides: [{ identityId: 'b', action: 'exclude' }] },
+        referencePlan: { selected: [references[1], references[0], references[2], references[3]], omitted: [] },
+        canonSnapshot: { references: [references[3]], assets: {}, omissions: [] },
     });
-    assert.equal(plan.references[0].identityId, 'character:rowan');
-    assert.equal(plan.references.some((reference) => reference.identityId === 'character:ava'), false);
-    assert.match(plan.scene.prompt, /Composition priority: Rowan/);
-    assert.match(plan.scene.prompt, /Do not depict: Ava/);
-    assert.deepEqual(plan.scene.castOverrides, [{ identityId: 'character:ava', action: 'exclude' }, { identityId: 'character:rowan', action: 'focus' }]);
-    assert.deepEqual(plan.scene.inspection.castOverrides, plan.scene.castOverrides);
-    assert.throws(() => createGenerationPlan({ ...baseInput, id: 'director-invalid-cast', invocation: 'director', identities: [{ id: 'character:ava', label: 'Ava' }], options: { castOverrides: [{ identityId: 'character:gone', action: 'include' }] } }), /cast override/i);
+    assert.deepEqual(plan.references.map(item => item.id), ['b', 'a']);
+    assert.deepEqual(plan.referencePlan.selected.map(item => item.id), ['b', 'a']);
+    assert.deepEqual(plan.referencePlan.omitted.map(item => [item.id, item.reason]), [['previous', 'provider-cap']]);
+    assert.equal('castOverrides' in plan.options, false);
+    references[1].id = 'changed';
+    assert.equal(plan.references[0].id, 'b');
 });
 
-test('final available reference set excludes a missing canon asset from plan and message parts', () => {
-    const missing = { id: 'look:missing', role: 'identity-look', identityId: 'character:ava.png', assetId: 'asset:missing', label: 'Ava' };
-    const plan = createGenerationPlan({
-        ...baseInput,
-        id: 'missing-canon-asset',
-        references: [],
-        availableReferenceIds: [],
-        canonSnapshot: { references: [missing], assets: {}, omissions: [], continuityRevision: 'canon-v1-missing' },
-        referenceOmissions: [{ id: missing.id, reason: 'asset-unavailable' }],
-        referencePlan: { modelLimit: { maxReferences: 1, used: 1, remaining: 0 }, identities: [{ identityId: missing.identityId, identityLabel: 'Ava', sourceType: 'remembered', selected: [missing], omitted: [], description: null }], selected: [missing], omitted: [] },
-    });
+test('final plan records unavailable assets and preserves incoming order without mention ranking', () => {
+    const references = [{ id: 'b', role: 'host-avatar', assetId: 'b' }, { id: 'a', role: 'host-avatar', assetId: 'a' }];
+    const plan = createGenerationPlan({ ...baseInput, references, availableReferenceIds: ['a'],
+        prompt: { sourceMessage: 'b' }, referencePlan: { selected: references, omitted: [] } });
+    assert.deepEqual(plan.references.map(item => item.id), ['a']);
+    assert.deepEqual(plan.referencePlan.omitted.map(item => [item.id, item.reason]), [['b', 'asset-unavailable']]);
+    assert.deepEqual(buildReferenceMessageParts(plan, {}).filter(part => part.type === 'image_url'), []);
+});
+
+test('historical saved looks never enter the generated request', () => {
+    const look = { id: 'look:old', role: 'identity-look', assetId: 'old' };
+    const plan = createGenerationPlan({ ...baseInput, references: [look], canonSnapshot: { references: [look], assets: { old: { data: 'AAAA' } } } });
     assert.deepEqual(plan.references, []);
-    assert.equal(plan.referencePlan.selected.length, 0);
-    assert.deepEqual(plan.referencePlan.omitted.map((entry) => [entry.id, entry.reason]), [['look:missing', 'asset-unavailable']]);
-    assert.deepEqual(buildReferenceMessageParts(plan, {}).filter((part) => part.type === 'image_url'), []);
+    assert.deepEqual(buildReferenceMessageParts(plan, plan.referenceAssets), []);
 });

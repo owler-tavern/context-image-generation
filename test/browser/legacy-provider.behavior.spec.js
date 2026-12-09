@@ -1,0 +1,24 @@
+import { test, expect } from '@playwright/test';
+import { installHost } from './host-fixture.js';
+test('retired provider data stays inactive and conversion produces a disabled credential-free draft', async ({page,context}) => {
+  await page.addInitScript(() => { crypto.randomUUID = () => '00000000-0000-4000-8000-000000000099'; });
+  const keys = { nanogpt:'fictional-retired-key', openai:'fictional-other-key' };
+  const original = { provider:'nanogpt', model:'old-image', provider_keys:keys, provider_models:{nanogpt:[{id:'old-image'}]}, rp_library:{schema:77, untouched:'historical'} };
+  const fixture = await installHost({page,context,initialSettings:original}); await fixture.load();
+  await expect(page.locator('#cig_provider')).toHaveValue('nanogpt');
+  await expect(page.locator('#cig_retired_provider')).toBeVisible();
+  await page.evaluate(() => { host.context.chat[0].mes='A forest'; });
+  await page.locator('.cig_message_gen').click(); await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
+  expect(fixture.providerCalls).toHaveLength(0);
+  await page.locator('#cig_convert_retired').click();
+  const settings = await page.evaluate(() => host.settings['context-image-generation']);
+  expect(settings.provider).toBe('nanogpt'); expect(settings.model).toBe('old-image'); expect(settings.provider_keys).toEqual(keys);
+  expect(settings.rp_library).toEqual(original.rp_library);
+  const drafts = Object.values(settings.custom_connections.connections); expect(drafts).toHaveLength(1);
+  expect(drafts[0]).toMatchObject({ enabled:false, protocol:'openai-images', credentialRef:null });
+  expect(JSON.stringify(drafts[0])).not.toContain(keys.nanogpt);
+  expect(Object.values(settings.custom_connection_keys || {})).not.toContain(keys.nanogpt);
+  await page.locator('#cig_connection_editor_cancel').click(); await page.locator('#cig_clear_retired_key').click();
+  expect(await page.evaluate(() => host.settings['context-image-generation'].provider_keys)).toEqual({openai:keys.openai});
+  expect(fixture.providerCalls).toHaveLength(0); expect(fixture.unexpected).toEqual([]); expect(fixture.errors).toEqual([]);
+});

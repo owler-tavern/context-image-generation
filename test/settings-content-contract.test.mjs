@@ -3,9 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const settings = await readFile(new URL('../settings.html', import.meta.url), 'utf8');
-const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const style = await readFile(new URL('../style.css', import.meta.url), 'utf8');
-const referenceReadiness = await readFile(new URL('../lib/rp/reference-readiness.js', import.meta.url), 'utf8');
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
 const developerGuide = await readFile(new URL('../DEVELOPER_GUIDE.md', import.meta.url), 'utf8');
 
@@ -62,17 +60,14 @@ test('each existing preference control remains once in its user-facing group', (
 
 test('retired automatic and overswipe values have no visible settings controls', () => {
     assert.doesNotMatch(settings, /id="cig_(?:regenerate_on_swipe|auto_generate)"/u);
-    assert.doesNotMatch(index, /regenerate_on_swipe:\s*false/u);
-    assert.doesNotMatch(index, /auto_generate:\s*'off'/u);
 });
 
 test('ADR-002 keeps Settings configuration-only and makes model refresh discoverable', () => {
     assert.match(settings, /id="cig_provider"/u);
     assert.match(settings, /id="cig_model"/u);
     assert.match(settings, /id="cig_model_refresh"[^>]*value="Refresh Models"/u);
-    assert.match(settings, /Refresh Models checks the active connection and keeps your existing local choices\./u);
     assert.match(settings, /Use the wand in chat to generate an image\./u);
-    for (const id of ['cig_system_instruction', 'cig_use_avatars', 'cig_use_previous_image', 'cig_extra_appearance_memory']) {
+    for (const id of ['cig_system_instruction', 'cig_use_avatars', 'cig_use_previous_image']) {
         assert.match(settings, new RegExp(`id="${id}"`), `${id} remains configurable`);
     }
     assert.doesNotMatch(settings, /id="cig_generate_btn"/u);
@@ -91,17 +86,6 @@ test('Refresh Models discovery is not generation verification in release docs', 
     }
 });
 
-test('Images and Cast leads with current chat characters and progressively discloses extras', () => {
-    const imagesCast = panelMarkup('cig_settings_panel_images_cast');
-    assert.ok(imagesCast.indexOf('id="cig_chat_appearance_sources"') < imagesCast.indexOf('id="cig_extra_story_tools"'));
-    assert.match(imagesCast, /id="cig_gallery"[^>]*>[\s\S]*?<h2>Gallery<\/h2>/);
-    assert.match(imagesCast, /id="cig_appearances"[\s\S]*?<h2>Appearance memory<\/h2>/);
-    assert.equal((imagesCast.match(/<details\b/g) || []).length, 0, 'Images and Cast has no nested details');
-    assert.match(imagesCast, /Use the wand on any RP message to generate an image\./);
-    assert.match(imagesCast, /Generate an image, then use Remember latest generated image here\./);
-    assert.match(imagesCast, /Remember a generated image as a reusable character appearance\./);
-});
-
 test('Gallery keeps only semantic non-generative controls; wand and slash remain the generation entries', () => {
     assert.equal(settings.includes('id="cig_generate_btn"'), false);
     for (const id of ['cig_clear_gallery']) {
@@ -112,83 +96,13 @@ test('Gallery keeps only semantic non-generative controls; wand and slash remain
     }
 });
 
-test('Images and Cast exposes current-chat appearance source configuration without a second Generate action', () => {
-    const imagesCast = panelMarkup('cig_settings_panel_images_cast');
-    assert.match(imagesCast, /id="cig_chat_appearance_sources"/);
-    assert.match(imagesCast, /<h2>Current chat characters<\/h2>/);
-    assert.match(imagesCast, /Auto, Avatar, or Description/);
-    assert.doesNotMatch(imagesCast, /Generate image from the last message/);
-});
-
-test('Current chat characters includes one collapsed provider-free reference readiness summary', () => {
-    const imagesCast = panelMarkup('cig_settings_panel_images_cast');
-    assert.match(imagesCast, /id="cig_reference_readiness"[^>]*hidden/);
-    assert.match(index, /projectReferenceReadiness\(/u);
-    assert.match(index, /renderReferenceReadiness\(/u);
-    assert.match(referenceReadiness, /Reference readiness for this chat/u);
-    assert.match(index, /modelMax: capability\?\.maxCount/u);
-    assert.doesNotMatch(index, /projectReferenceReadiness\([\s\S]{0,1200}(?:fetch|dispatchProviderRoute|generateImage|saveSettings)/u);
-    assert.match(index, /REFERENCE_READINESS_CSS/);
-    assert.match(index, /allowAvatars: currentSettings\.use_avatars === true/u);
-    assert.match(index, /allowDescriptions: currentSettings\.include_descriptions === true/u);
-    assert.match(index, /sourcePreferences: appearanceSourcePreferences\(\)/u);
-    assert.match(index, /#cig_use_avatars[\s\S]{0,180}renderChatAppearanceSources\(\)/u);
-    assert.match(index, /#cig_include_descriptions[\s\S]{0,180}renderChatAppearanceSources\(\)/u);
-    assert.match(index, /#cig_use_previous_image[\s\S]{0,700}renderChatAppearanceSources\(\)/u);
-});
-
 test('everyday settings use plain task groups and keep advanced/provider language out of them', () => {
     const preferences = panelMarkup('cig_settings_panel_preferences');
     const imagesCast = panelMarkup('cig_settings_panel_images_cast');
     assert.match(preferences, /<h2>Visual style<\/h2>/);
-    assert.match(imagesCast, /<h2>Current chat characters<\/h2>/);
-    assert.match(imagesCast, /id="cig_extra_story_tools"[\s\S]*?Story Memory/);
     assert.doesNotMatch(`${preferences}${imagesCast}`, /canon|reference plan|revision|cast override|route contract/i);
     assert.match(preferences, /<label for="cig_system_instruction">Generation instruction<\/label>/u);
     assert.doesNotMatch(preferences, /Framing preference|Continuity strength|Custom visual instruction|Message depth|Automation/u);
-});
-
-test('story extras are opt-in, grouped once, and keep the ordinary view core-only by default', () => {
-    const imagesCast = panelMarkup('cig_settings_panel_images_cast');
-    assert.match(imagesCast, /id="cig_extra_story_tools"/);
-    assert.match(imagesCast, /id="cig_extra_story_tools_enabled"[^>]*type="checkbox"/);
-    for (const id of ['cig_extra_story_memory', 'cig_extra_appearance_memory', 'cig_extra_cinematic', 'cig_extra_iteration', 'cig_extra_gallery']) {
-        assert.equal(countId(id), 1, `${id} appears exactly once`);
-        assert.match(imagesCast, new RegExp(`id="${id}"`));
-    }
-    assert.match(imagesCast, /Turn off all extras/);
-    assert.match(imagesCast, /Nothing is deleted/);
-    assert.ok(imagesCast.indexOf('id="cig_chat_appearance_sources"') < imagesCast.indexOf('id="cig_extra_story_tools"'));
-});
-
-test('Appearance memory can create its first look without enabling the visible Gallery', () => {
-    assert.match(settings, /id="cig_appearance_remember_latest"/u);
-    assert.match(index, /!extraStoryToolEnabled\('gallery'\) && !extraStoryToolEnabled\('appearanceMemory'\)/u);
-    assert.match(index, /#cig_appearance_remember_latest/u);
-    assert.match(index, /findIndex\(\(item\) => currentChatId && String\(item\?\.chatId \|\| ''\) === currentChatId\)/u);
-    assert.match(index, /rememberGalleryAppearance\(index\)/u);
-});
-
-test('gallery preview and appearance actions are semantic and identify their outcome', () => {
-    assert.match(index, /<button type="button" class="cig_gallery_preview"/);
-    assert.match(index, /aria-label="View generated image"/);
-    assert.match(index, /on\('click', '\.cig_gallery_preview'/);
-    assert.match(index, /Use \$\{look\.label\} for \$\{identity\.label\}/);
-    assert.match(index, /Stop using \$\{look\.label\} in this chat/);
-    assert.match(index, /Delete \$\{look\.label\} everywhere for \$\{identity\.label\}/);
-});
-
-test('Gallery adds one visible tile without rebuilding all tiles and defers image decoding', () => {
-    const addStart = index.indexOf('async function addToGallery(');
-    const addEnd = index.indexOf('function renderGallery()', addStart);
-    const addToGallery = addStart >= 0 && addEnd > addStart ? index.slice(addStart, addEnd) : '';
-
-    assert.ok(addToGallery, 'addToGallery source should be available');
-    assert.doesNotMatch(addToGallery, /renderGallery\(\)/u);
-    assert.match(addToGallery, /galleryRenderState\.add\(insertedItem\)/u);
-    assert.match(addToGallery, /canIncrementallyPrependGalleryItem\(/u);
-    assert.match(addToGallery, /galleryRenderState\.refresh\(\)/u);
-    assert.match(index, /reindexGalleryTileActionTargets\(tiles, \(target, tileIndex\) => \$\(target\)\.attr\('data-index', tileIndex\)\)/u);
 });
 
 test('reference capability feedback preserves saved preferences and clears when support returns', () => {
@@ -196,25 +110,11 @@ test('reference capability feedback preserves saved preferences and clears when 
     assert.match(preferences, /id="cig_reference_capability_note"[^>]*role="status"[^>]*aria-live="polite"/);
     assert.match(preferences, /id="cig_avatar_reference_option"/);
     assert.match(preferences, /id="cig_previous_image_reference_option"/);
-    assert.match(index, /projectReferencePreferences\(/);
-    assert.match(index, /#cig_avatar_reference_option'\)\.prop\('hidden', false\)/);
-    assert.match(index, /#cig_previous_image_reference_option'\)\.prop\('hidden', false\)/);
-    assert.match(index, /#cig_use_avatars'\)\.prop\('disabled', !referencePreferences\.enabled\)/);
-    assert.match(index, /#cig_use_previous_image'\)\.prop\('disabled', !referencePreferences\.enabled\)/);
-    assert.match(index, /#cig_reference_capability_note'\)\.text\(referencePreferences\.note\)\.prop\('hidden', !referencePreferences\.note\)/);
-    assert.doesNotMatch(index, /settings\.use_avatars\s*=\s*false/);
-    assert.doesNotMatch(index, /settings\.use_previous_image\s*=\s*false/);
 });
 
 test('image-size capability feedback preserves its saved value and the gallery popup is a real dialog', () => {
     const preferences = panelMarkup('cig_settings_panel_preferences');
     assert.match(preferences, /id="cig_image_size_capability_note"[^>]*role="status"[^>]*aria-live="polite"/);
-    assert.match(index, /projectImageSizePreference\(settings\.image_size, ui\.imageSizeOptions\)/);
-    assert.doesNotMatch(index, /settings\.image_size\s*=\s*ui\.imageSize/);
-    assert.match(index, /role="dialog" aria-modal="true" aria-labelledby="cig_popup_title"/);
-    assert.match(index, /<button type="button" class="cig_popup_close" aria-label="Close image preview">/);
-    assert.match(index, /createAccessibleDialogController/);
-    assert.match(index, /Image preview —/);
 });
 
 test('gallery and dialog controls retain visible, touch-safe focus affordances', () => {

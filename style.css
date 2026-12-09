@@ -652,3 +652,8 @@
 #cig_provider_key_warning { display: block; }
 
 #cig_advanced_setup > .checkbox_label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+
+/* Keep native host checkbox sizing and compact column layout. */
+#cig_settings input[type="checkbox"].cig-setting { width: auto; flex: 0 0 auto; }
+#cig_settings .cig-preference-group .checkbox_label { display: flex; align-items: center; justify-content: flex-start; gap: .6rem; }
+@media (max-width: 600px) { #cig_settings_panel_setup .cig-model-filter { flex: 0 0 auto; } }

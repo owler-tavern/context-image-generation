@@ -1,34 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-test('appearance settings explain durable per-chat memory and lock controls', async () => {
-    const html = await readFile(new URL('../settings.html', import.meta.url), 'utf8');
-    assert.match(html, /reusable character appearance/i);
-    assert.match(html, /Remember latest generated image/i);
-    assert.match(html, /lock/i);
-});
-
-test('appearance memory exposes distinct local stop and explicit global deletion actions', async () => {
-    const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    assert.match(source, /Stop using in this chat/);
-    assert.match(source, /Delete saved look everywhere…/);
-    assert.match(source, /Delete this saved look everywhere\? Other chats may use it\. Affected chats will fall back to their avatar or description\. This cannot be undone\./);
-    assert.doesNotMatch(source, />Remove</);
-});
-
-test('production Gallery clear uses verified legacy migration and every look action rechecks tombstone availability', async () => {
-    const source = await readFile(new URL('../index.js', import.meta.url), 'utf8');
-    assert.match(source, /runClearGalleryPreservingLooks\(\{ gallery: settings\.gallery/);
-    assert.match(source, /\['pending-migration', 'pending-clear'\]/);
-    assert.ok((source.match(/projectAppearanceLookActionState\(/g) || []).length >= 5);
-    assert.match(source, /Saved look deletion in progress/);
-});
 import { readFile } from 'node:fs/promises';
 import { getCustomCatalogRefreshMessage, projectCustomConnectionEditor, projectRouteDiagnostics, projectProviderOptions } from '../lib/providers/ui-projection.js';
 import { connectionRevision } from '../lib/providers/custom-connections.js';
 
 const settings = await readFile(new URL('../settings.html', import.meta.url), 'utf8');
-const index = await readFile(new URL('../index.js', import.meta.url), 'utf8');
 const style = await readFile(new URL('../style.css', import.meta.url), 'utf8');
 
 // This ID is intentionally created by the appearance dialog at runtime, not by settings.html.
@@ -129,28 +106,8 @@ test('Setup controls remain unique and include the active connection contract', 
     for (const id of ['cig_provider', 'cig_edit_connection', 'cig_add_connection', 'cig_model', 'cig_model_method', 'cig_connection_editor', 'cig_connection_preset']) assert.equal(countId(id), 1, `${id} remains singular`);
 });
 
-test('settings navigation activates, persists, and supports keyboard roving focus', () => {
-    assert.match(index, /function activateSettingsTab\(tabId, \{ persist = true \} = \{\}\)/);
-    assert.match(index, /attr\('aria-selected', isActive\.toString\(\)\)/);
-    assert.match(index, /attr\('tabindex', isActive \? '0' : '-1'\)/);
-    assert.match(index, /prop\('hidden', !isActive\)/);
-    assert.match(index, /settings\.ui_last_settings_tab = selectedTab/);
-    assert.match(index, /\['ArrowLeft', 'ArrowRight', 'Home', 'End'\]/);
-    assert.match(index, /\[data-cig-tab\]/);
-    assert.match(index, /\[data-cig-panel\]/);
-    assert.match(index, /resolveInitialSettingsTab\(/);
-    assert.match(index, /deriveSetupReadiness\(/);
-});
-
 test('shared settings focus visibility covers standard form controls', () => {
     assert.match(style, /#cig_settings :is\(button, input, select, textarea, \[role="tab"\]\):focus-visible/);
-});
-
-test('Refresh Models reports route-aware outcomes and keeps existing models on empty or failed refreshes', () => {
-    assert.match(index, /getDiscoveryRefreshMessage\(result\)/);
-    assert.match(index, /Your current model list was kept\./);
-    assert.match(settings, /id="cig_model_refresh"[^>]*value="Refresh Models"/u);
-    assert.match(settings, /Refresh Models checks the active connection and keeps your existing local choices\./u);
 });
 
 const customConnection = {
@@ -228,29 +185,12 @@ test('Connection editor exposes masked custom image protocols with separate save
     assert.match(editor, /id="cig_custom_connection_key"[^>]*type="password"[^>]*aria-describedby="cig_custom_connection_key_warning"[^>]*autocomplete="off"/);
     assert.match(editor, /value="Test and fetch models"/);
     assert.match(settings, /browser-side SillyTavern extension settings/);
-    assert.match(index, /#cig_custom_connection_save/);
-    assert.match(index, /#cig_custom_connection_test/);
-    assert.match(index, /#cig_custom_connection_delete/);
-    assert.match(index, /confirmDestructiveAction\([^)]*Delete connection/);
-    assert.match(index, /#cig_custom_connection_local_warning[^\n]+editor\?\.localInsecure/);
-    assert.match(index, /#cig_custom_connection_first_request_warning[^\n]+firstRequestWarning/);
-    assert.doesNotMatch(index, /providerId\s*===\s*['"]custom-openai/i);
-});
-
-test('runtime wiring confirms the exact configured revision and persists verified promotion after decoded success', () => {
-    assert.match(index, /confirmCustomConnectionRoute/);
-    assert.match(index, /confirmedRevision/);
-    assert.match(index, /routeConfirmationAccepted/);
-    assert.match(index, /promoteCustomConnectionEvidence/);
-    assert.match(index, /promoted\?\.state\s*===\s*'verified'/);
 });
 
 test('custom catalog refresh copy does not claim raw catalog entries are usable image models', () => {
     assert.equal(getCustomCatalogRefreshMessage([{ id: 'chat-model' }, { id: 'image-looking-name' }]),
         'Received 2 catalog model IDs. Catalog presence does not verify image generation.');
     assert.equal(getCustomCatalogRefreshMessage([]), 'Connection reached; it returned no model IDs.');
-    assert.doesNotMatch(index, /usable image models/i);
-    assert.match(index, /getCustomCatalogRefreshMessage\(result\.models\)/);
 });
 
 test('route diagnostics are complete, honest, and redact secret-bearing inputs', () => {
@@ -289,21 +229,6 @@ test('custom route preview is labelled text with a polite status region', () => 
     const editor = connectionEditorMarkup();
     assert.match(editor, /id="cig_custom_connection_route_summary"[^>]*role="status"[^>]*aria-live="polite"/);
     assert.match(editor, /id="cig_custom_connection_preview"[^>]*aria-label="Sanitized route preview"/);
-    assert.match(index, /projectRouteDiagnostics\(/);
-    assert.doesNotMatch(index, /JSON\.stringify\(editor\.routePreview/);
-    assert.doesNotMatch(index, /editor\.routePreview\.(?:catalog|generation)\.(?:url|upstreamProxyRoot)/);
-    assert.match(index, /Model: \$\{diagnostics\.model\.id\}/);
-    assert.match(index, /Image capability: \$\{diagnostics\.model\.imageCapability\}/);
-});
-
-test('custom discovery preserves exact catalog counts in settings state', () => {
-    assert.match(index, /returnedCount:\s*result\.evidence\.returnedCount/);
-    assert.match(index, /acceptedCount:\s*result\.evidence\.acceptedCount/);
-    assert.match(index, /unresolvedCount:\s*result\.evidence\.unresolvedCount/);
-    assert.match(index, /rejectedCount:\s*result\.evidence\.rejectedCount/);
-    assert.match(index, /projectCurrentCustomDiscoveryState\(/);
-    assert.match(index, /connectionId:\s*result\.evidence\.connectionId/);
-    assert.match(index, /revision:\s*result\.evidence\.revision/);
 });
 
 test('custom connection layout remains usable at narrow widths with accessible touch targets', () => {

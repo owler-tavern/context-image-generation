@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { installHost } from './host-fixture.js';
-import { createSceneStatePending } from '../../lib/rp/scene-generation.js';
+import { createSceneStatePending } from '../../lib/scene-generation/scene-persistence.js';
 import { getMessageFingerprint } from '../../lib/rp-target.js';
 
 function pendingEntry() {
@@ -117,7 +117,7 @@ test('a trusted baseline remains retryable when failed verification restores it'
   expect(fixture.errors).toEqual([]);
 });
 
-test('a confirmed new wand scene retires older pending state before its retry', async ({ page, context }) => {
+test('new wand generation preserves older pending state without a replacement scene receipt', async ({ page, context }) => {
   const entry = pendingEntry();
   await page.clock.install();
   const fixture = await installHost({ page, context, initialSettings: { scene_state_pending: { schema: 1, pending: { 'test-chat': entry } } } });
@@ -131,8 +131,8 @@ test('a confirmed new wand scene retires older pending state before its retry', 
   await expect.poll(() => fixture.providerCalls.length).toBe(1);
   await expect.poll(() => page.evaluate(() => host.chatSaves)).toBe(1);
   await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
-  await expect.poll(() => page.evaluate(() => Object.values(host.settings['context-image-generation'].scene_state_pending.pending).length)).toBe(0);
-  await expect.poll(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('host-settings'))['context-image-generation'].scene_state_pending.pending).length)).toBe(0);
+  await expect.poll(() => page.evaluate(() => Object.values(host.settings['context-image-generation'].scene_state_pending.pending).length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('host-settings'))['context-image-generation'].scene_state_pending.pending).length)).toBe(1);
   await page.clock.runFor(100000);
   expect(await page.evaluate(() => host.chatSaves)).toBe(1);
   expect(fixture.providerCalls).toHaveLength(1);
