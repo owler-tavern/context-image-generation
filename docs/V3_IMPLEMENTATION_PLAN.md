@@ -1,7 +1,7 @@
 # Context Image Generation v3 — Implementation Plan
 
 > Status: M6 correction and M7 request Details are built; engineering verification is recorded in STATUS.md. M8 release/live host/provider acceptance remains ahead.
-> Date: 2026-12-08. Target branch: `codex/v3`. Target release: `3.0.0`.
+> Date: 2026-12-08. Target branch: `v3`. Target release: `3.0.0`.
 > Base: `codex/v2.5` at `02ac2e7a1e27b1b68dbc44bb5df60694e70bc283`, preserving its selected-passage/menu fix. `main` is still `1.7.1` (the premature v2.5 merge was reverted); see [Branching and release path](#branching-and-release-path).
 > Product owner decisions: five providers + Custom API, global host-avatar references, Preview + Gallery, removal of adjacent story tools, and all six UI concepts.
 > This plan combines the full [engineering/security audit](REVIEW_AND_PLAN.md) with the approved UI work. It supersedes that document's older execution scope and deferred classification only for the six approved concepts.
@@ -47,9 +47,9 @@ The full original review is retained alongside this plan, including its evidence
 
 ### Branching and release path
 
-- **Decision from Sarath, 2026-12-09:** maintain v3 as a separate version on `codex/v3`; eventually deprecate v2.5 and merge v3 to `main` at M8. `main` jumps directly from `1.7.1` to `3.0.0`; do not merge/tag v2.5 on `main` first. The v3 branch retains its v2.5 ancestry for development and review.
-- Land each milestone as its own pull request into `codex/v3` (or a short-lived branch off it) so CI and independent review run per milestone. Merge `codex/v3` to `main` only at M8.
-- No intermediate user release is planned between M1 and M8. If a security release is wanted before v3, cut it as `2.5.x` from `codex/v2.5`; only then is hardening code that v3 later removes worth doing (see M1).
+- **Updated decision from Sarath, 2026-12-10:** keep exactly two persistent remote branches: `main` for stable releases and `v3` for development/testing. PR #24 integrates the former M8 candidate; `codex/v3`, `codex/v3-m8`, `codex/v2.5`, `v2`, and the obsolete settings redesign branch are retired after their exact tips and complete histories are archived in a verified recovery bundle.
+- Build and test on `v3`; promote it to `main` through a release PR only after M8 release acceptance. Do not create persistent milestone branches. `main` still upgrades directly from `1.7.1` to `3.0.0`; consolidation does not release v3 or merge it to `main`.
+- v2.5 is no longer a maintained branch. Its pinned historical commit and loader fixtures remain the migration/rollback baseline; any future backport would require a separate explicit decision.
 - Settings migration must accept settings written by `1.7.1` as well as `2.5.0`, since users installing from `main` skip v2.5. Add `1.7.1` and `2.5.0` settings fixtures to the migration tests.
 - **Response limit decision, 2026-12-09:** Custom API generation success JSON is capped at 48 MiB and error bodies at 64 KiB through the shared bounded reader. Strict UTF-8 and complete JSON decoding fail without echoing the body. The existing 32 MiB decoded-image cap remains; 48 MiB accommodates its base64 representation plus JSON overhead. This bounds the response, not peak process memory.
 

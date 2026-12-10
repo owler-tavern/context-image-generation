@@ -2,7 +2,7 @@
 
 Turn a roleplay message or selected passage into a scene image. Configure the connection once, then use the message wand or `/proimagine` (`/proimg`, `/geminiimg`).
 
-This is the **v3 development branch**. Saved setup, global references, Gallery, run progress, explicit Retry and shared viewing, correction and request Details are implemented through M7; release acceptance remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
+This is the **`v3` development/testing branch**. `main` remains the stable release branch. In TauriTavern, switch older `codex/v3-m8` installations to `v3`. Saved setup, global references, Gallery, inline run progress, explicit Retry, shared viewing, correction, editable scene Details and M8 user-testing fixes are implemented; release acceptance remains in [the implementation plan](docs/V3_IMPLEMENTATION_PLAN.md). See [current status](docs/STATUS.md) for verification and release gates.
 
 This fork of [Elouann's original extension](https://github.com/elouannd/context-image-generation) adds LinkAPI support without changing the active Chat Completion profile. Credit for the original extension belongs to Elouann; the project uses The Unlicense. BlueOwler maintains the fork with manual direction and AI-assisted development using OpenAI Codex.
 
@@ -14,7 +14,7 @@ This fork of [Elouann's original extension](https://github.com/elouannd/context-
 4. Set **Preferences** once: aspect ratio, supported image options, generation instruction, avatar references, descriptions and the separate previous-image option.
 5. Return to chat and click the wand on a message. Selecting a passage inside that message focuses the scene; `/proimagine <prompt>` opens preview/Gallery delivery.
 
-Settings actions never generate an image. Connection and model choices are saved, with model-specific image preferences. Catalogs refresh automatically when configured connections are opened/activated and stale; **Refresh Models** is also available. Refresh never changes the selected model. **Manage models** / Enter a model ID remains available for manual-only gateways.
+Connection and Preferences actions never generate an image. In image Details, **Edit scene → Generate new image** explicitly sends a new request, using the selected connection/preferences and preserving the original. Connection and model choices are saved, with model-specific image preferences. Catalogs refresh automatically when configured connections are opened/activated and stale; **Refresh Models** is also available. Refresh never changes the selected model. **Advanced → Enter a model ID** remains available for manual-only gateways.
 
 ## Providers and model discovery
 

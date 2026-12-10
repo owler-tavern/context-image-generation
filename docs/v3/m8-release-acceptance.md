@@ -1,6 +1,6 @@
 # M8 release acceptance — preparation, not release
 
-Updated 2026-12-10. M7 baseline `ec7a6cc`; working candidate branch `codex/v3-m8`. Manifest remains 2.5.0 until v3 release gates pass. No main merge, installed extension deployment or host executable replacement is part of this preparation.
+Updated 2026-12-10. M7 baseline `ec7a6cc`; working candidate branch `v3` (formerly `codex/v3-m8`). Manifest remains 2.5.0 until v3 release gates pass. No main merge, installed extension deployment or host executable replacement is part of this preparation.
 
 ## Verified preparation
 

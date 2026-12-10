@@ -1,6 +1,6 @@
 # v3 status
 
-Updated 2026-12-10. Target branch: `codex/v3`. No v3 release, main merge or installed runtime change.
+Updated 2026-12-10. Target branch: `v3`. No v3 release, main merge or installed runtime change.
 
 ## Objective
 
@@ -12,7 +12,7 @@ The user reports that image generation works in the installed M8 branch. Screens
 
 Validation: 675 Node tests and the full 185-case browser suite passed, plus the additional failed-request/selected-image regression (four M8 cases passed together). Mobile/desktop placement and repeated generation are covered. Independent review findings were addressed. Native Tauri layout/swipe acceptance of the follow-up remains unverified; no paid requests were made by Codex.
 
-Branch cleanup removed 14 branch tips that exactly matched merged PRs #10–#23. Six remain: `main`, `v2`, `codex/v2.5`, `codex/v3`, `codex/v3-m8`, and `codex/settings-ui-redesign`. The settings redesign branch contains post-merge work and was retained. Development uses the separate Git worktree; the installed profile is unchanged by these edits.
+Branch cleanup removed 14 branch tips that exactly matched merged PRs #10–#23. At that stage six remained: `main`, `v2`, `codex/v2.5`, `codex/v3`, `codex/v3-m8`, and `codex/settings-ui-redesign`; the subsequent two-branch decision below supersedes that inventory. The settings redesign branch contains post-merge work and was retained. Development uses the separate Git worktree; the installed profile is unchanged by these edits.
 
 ## Connection, scene editing and Gallery follow-up
 
@@ -26,7 +26,7 @@ Validation: **678 Node tests and 214 browser tests passed**. Independent functio
 
 ## Current milestone
 
-M7 merged through [PR #23](https://github.com/owler-tavern/context-image-generation/pull/23), commit `ec7a6cc`; exact-head and post-merge CI passed 669 Node tests and 180 browser cases. M8 release preparation is in progress on `codex/v3-m8`: compressed concept previews, authentic historical-loader rollback fixtures, an avatar rollback fix and draft release/acceptance documentation. The locked dependency advisory audit found zero advisories; candidate suites passed **675 Node tests and 181 browser cases**. Independent review found no P1/P2 blocking a preparation draft. Live host/device/provider acceptance and asset-history disposition remain open; no release or main merge is complete.
+PR #24 is merged, integrating M8 release preparation and the native-testing follow-ups. The user reports successful image generation and that the follow-up appears to work. The latest application changes passed 678 Node tests, 214 browser tests and all four push/PR jobs; the browser runner is pinned to Ubuntu 24.04. The canonical development/testing branch is now `v3`. Release acceptance, remaining security boundary disposition, asset-history/distribution decisions and final version/main release remain open; branch consolidation is not a release.
 
 | Milestone | Status |
 | --- | --- |
@@ -88,14 +88,14 @@ M7 merged through [PR #23](https://github.com/owler-tavern/context-image-generat
 
 ## Decisions
 
-- Separate `codex/v3`; eventual main upgrade 1.7.1 → 3.0.0 at M8; v2.5 eventually deprecated.
+- User decision, 2026-12-10: keep only `main` (stable) and `v3` (development/testing). PR #24 is merged. The old M8/v3/v2.5/v2/settings branches are archived and retired. The complete recovery bundle and branch-tip manifest are retained outside the installed profile. Main remains at its previous stable commit until release acceptance; eventual upgrade is 1.7.1 → 3.0.0.
 - Five built-ins plus Custom, global avatars and independent previous image. No replacement story/appearance/cinematic features.
 - No automatic paid retries, generation deadline, swipe/tag spending, host-secret copying, destructive legacy purge or analytics.
 - Intercepted engineering proof is distinct from live acceptance; catalog presence is distinct from route/capability verification.
 
 ## Next action
 
-Finish candidate archive/CI evidence, then connect the actual host/browser and obtain explicit approval for the bounded two-attempt paid smoke session in [M8 acceptance](v3/m8-release-acceptance.md). Resolve asset-history/ref disposition before version 3.0.0 or main merge.
+Continue native acceptance on `v3`: avatar/reference quality, edited-scene generation, Gallery clear and persistence after reload. Close the outstanding release checks in [M8 acceptance](v3/m8-release-acceptance.md), including gateway/security boundary and asset-history/distribution disposition, before version 3.0.0 or a main release PR. TauriTavern installations previously on `codex/v3-m8` must select `v3`.
 
 ---
 
