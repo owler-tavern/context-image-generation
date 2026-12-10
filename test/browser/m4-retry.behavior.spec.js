@@ -62,7 +62,7 @@ test('changed route requires review before any new dispatch', async ({ page, con
   const row = await failFirstRun(page, host);
   await page.evaluate(() => { host.settings['context-image-generation'].model = 'gemini-3-pro-image-preview'; });
   await row.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
+  await expect(page.locator('.cig-run').getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
   expect(host.providerCalls).toHaveLength(1);
 });
 
@@ -73,7 +73,7 @@ test('changed materialized avatar bytes require review', async ({ page, context 
   const row = await failFirstRun(page, host);
   avatar = Buffer.from('/9j/2Q==', 'base64');
   await row.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
+  await expect(page.locator('.cig-run').getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
   expect(host.providerCalls).toHaveLength(1);
 });
 
@@ -83,7 +83,7 @@ test('expired session descriptor requires review', async ({ page, context }) => 
   const row = await failFirstRun(page, host);
   await page.clock.fastForward('30:01');
   await row.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
+  await expect(page.locator('.cig-run').getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
   expect(host.providerCalls).toHaveLength(1);
 });
 
@@ -128,7 +128,7 @@ test('unsupported changed model requires review before dispatch', async ({ page,
   const row = await failFirstRun(page, host);
   await page.evaluate(() => { host.settings['context-image-generation'].model = 'unsupported-fixture-model'; });
   await row.getByRole('button', { name: 'Retry', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
+  await expect(page.locator('.cig-run').getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
   expect(host.providerCalls).toHaveLength(1);
 });
 
@@ -168,7 +168,7 @@ test('a scene too large for replay is generated once and offers review after fai
   await page.locator('.cig_message_gen').click();
   await expect.poll(() => host.providerCalls.length).toBe(1);
   const row = page.locator('.cig-run[data-state="failed"]').last();
-  await expect(row.getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
+  await expect(page.locator('.cig-run').getByRole('button', { name: 'Review current message', exact: true })).toBeVisible();
   await expect(row.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
   expect(host.providerCalls).toHaveLength(1);
 });

@@ -6,6 +6,14 @@ Updated 2026-12-10. Target branch: `codex/v3`. No v3 release, main merge or inst
 
 Configure once, then illustrate a message or selected passage with one click. Five built-ins plus Custom API, global character/persona avatars and Gallery; no appearance/story/cinematic tools. All six approved UI concepts remain in release scope.
 
+## M8 user-testing follow-up
+
+The user reports that image generation works in the installed M8 branch. Screenshots exposed two layout bugs: empty Gallery preview sections ignored hidden attributes, and run status cards became extra columns beside messages. Hidden settings descendants now stay hidden. One status line per message lives inside the message content below the image, shows a live elapsed timer during a request, and offers Details for the currently displayed attachment after completion. Host arrow navigation selects that attachment's persisted record; records remain available after the session cache expires. Latest failures retain Retry/recovery controls while Details still describes the displayed saved image. Historical pending operations do not override a later successful request.
+
+Validation: 675 Node tests and the full 185-case browser suite passed, plus the additional failed-request/selected-image regression (four M8 cases passed together). Mobile/desktop placement and repeated generation are covered. Independent review findings were addressed. Native Tauri layout/swipe acceptance of the follow-up remains unverified; no paid requests were made by Codex.
+
+Branch cleanup removed 14 branch tips that exactly matched merged PRs #10–#23. Six remain: `main`, `v2`, `codex/v2.5`, `codex/v3`, `codex/v3-m8`, and `codex/settings-ui-redesign`. The settings redesign branch contains post-merge work and was retained. Development uses the separate Git worktree; the installed profile is unchanged by these edits.
+
 ## Current milestone
 
 M7 merged through [PR #23](https://github.com/owler-tavern/context-image-generation/pull/23), commit `ec7a6cc`; exact-head and post-merge CI passed 669 Node tests and 180 browser cases. M8 release preparation is in progress on `codex/v3-m8`: compressed concept previews, authentic historical-loader rollback fixtures, an avatar rollback fix and draft release/acceptance documentation. The locked dependency advisory audit found zero advisories; candidate suites passed **675 Node tests and 181 browser cases**. Independent review found no P1/P2 blocking a preparation draft. Live host/device/provider acceptance and asset-history disposition remain open; no release or main merge is complete.
@@ -113,6 +121,10 @@ Add the exact LinkAPI Nano Banana 2.1 model on `codex/v2.5`, preserving the prev
 
 Previous release objective:
 Ship the consolidated branch review and September 16 user feedback on `codex/v2.5`, preserving both local installations and existing user data.
+
+## Local Gallery follow-up
+
+A reported M8 Gallery screenshot exposed an empty generated-image preview. The settings content-section flex rule overrode the HTML hidden attribute. The local fix explicitly hides all hidden settings descendants, with a regression covering host flex styles and the visible empty Gallery state. Eight targeted settings/M8 browser tests passed. Not yet published or verified in the installed native host.
 
 ## Current milestone
 October 7 follow-up: LinkAPI `gemini-nano-banana-2.1` native Gemini integration is implemented and mock-verified on `codex/v2.5`; all 964 regression tests pass. Live provider/browser acceptance remains open.

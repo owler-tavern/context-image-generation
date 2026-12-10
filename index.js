@@ -155,6 +155,7 @@ const referencePreviews = createReferencePreviewCache();
 const sessionGenerationRecords = new Map();
 const safeRunPlanInspections = new Map();
 const runOrigins = new Map();
+const messageDetailsRows = new Set();
 const retryLocks = new Set();
 const privateReplayGuards = new WeakMap();
 let runClock = null;
@@ -165,7 +166,12 @@ const runPresentation = createRunPresentation({ document,
     onRecapture: id => reviewCurrentMessage(id),
     onSetup: (id, action) => { const origin=runOrigins.get(id);if(!origin)return; $('#cig_settings > .inline-drawer > .inline-drawer-content').show();activateSettingsTab('setup');if(action==='model'){useImageConnection(origin.providerId);$('#cig_model').trigger('focus');}else openConnectionEditor(origin.providerId); document.getElementById('cig_settings')?.scrollIntoView({block:'nearest'}); },
     onSave: id => { const artifactId = runOrigins.get(id)?.artifactId; if (artifactId) return saveRecovery.retry(artifactId, () => persistPendingToGallery(artifactId)).catch(error => showGenerationError(error)); },
-    onDetails: id => openRunDetails(id),
+    onDetails: id => {
+        if (!id.startsWith('message:')) return openRunDetails(id);
+        const media = activeMediaForMessage(getContext().chat?.[Number(id.slice(8))])?.item;
+        if (!isCigOwnedMedia(media)) return;
+        requestDetails.open({record:media.cig_generation_record || null,artifactId:media.cig_artifact_id || media.cig_generation_record?.artifactId,deliveryStatus:'Saved chat attachment',activeSecrets:detailsSecrets(),opener:document.activeElement});
+    },
     onDownload: id => { const artifactId = runOrigins.get(id)?.artifactId; if (artifactId) downloadPendingArtifact(artifactId); },
 });
 
@@ -210,13 +216,31 @@ function renderGenerationRuns() {
     const runs = generationCoordinator.list(), ids = new Set(runs.map(run => run.runId));
     for (const id of runOrigins.keys()) if (!ids.has(id)) { runOrigins.delete(id); runPresentation.remove(id); replayStore.remove(id); }
     let activeVisible = false;
+    const groups = new Map(), selectedRuns = new Set(), renderedMessages = new Set();
+    for (const run of runs) {
+        const origin = runOrigins.get(run.runId);
+        if (origin?.chatKey !== activeRunChatKey() || !Number.isInteger(origin.target?.messageId)) continue;
+        const messageId = origin.target.messageId;
+        if (!groups.has(messageId)) groups.set(messageId, []);
+        groups.get(messageId).push(run);
+    }
+    for (const [messageId, group] of groups) {
+        const latest = group.at(-1), media = activeMediaForMessage(getContext().chat?.[messageId])?.item;
+        const artifactId = media?.cig_artifact_id || media?.cig_generation_record?.artifactId;
+        const active = [...group].reverse().find(run => ['queued','running','cancelling'].includes(run.state));
+        const selected = active || (latest.state !== 'completed' ? latest : [...group].reverse().find(run => artifactId && runOrigins.get(run.runId)?.artifactId === artifactId));
+        if (selected) selectedRuns.add(selected.runId);
+    }
     for (const run of runs) {
         const metadata = runOrigins.get(run.runId);
         if (!metadata || metadata.chatKey !== activeRunChatKey()) { runPresentation.remove(run.runId); continue; }
+        if (Number.isInteger(metadata.target?.messageId) && !selectedRuns.has(run.runId)) { runPresentation.remove(run.runId); continue; }
         const pending = metadata.artifactId ? pendingArtifacts.list().find(entry => entry.id === metadata.artifactId && entry.state !== 'reserved') : null;
         const recovery = pending ? {state:pending.state,hasBytes:true} : metadata.savedToGallery ? {state:'saved-to-gallery',hasBytes:false} : null;
         const targetCurrent = metadata.target && validateMessageTarget({target:metadata.target,currentChatId:getContext().chatId,currentChat:getContext().chat}).safe;
-        let parent = targetCurrent && Number.isInteger(metadata.target?.messageId) ? document.querySelector(`.mes[mesid="${metadata.target.messageId}"]`) : null;
+        const messageElement = targetCurrent && Number.isInteger(metadata.target?.messageId) ? document.querySelector(`.mes[mesid="${metadata.target.messageId}"]`) : null;
+        // Keep feedback inside the message column, after the host-rendered image.
+        let parent = messageElement?.querySelector('.mes_block') || messageElement?.querySelector('.mes_text') || null;
         if (!parent) {
             parent = document.getElementById('cig_run_panel');
             if (!parent) { parent = document.createElement('section'); parent.id='cig_run_panel'; parent.setAttribute('aria-label','Image generation runs'); (document.getElementById('chat') || document.getElementById('extensions_settings') || document.body).appendChild(parent); }
@@ -225,11 +249,27 @@ function renderGenerationRuns() {
         const view = projectRunView({run,metadata:{...metadata,recaptureAvailable:metadata.source==='wand' && Boolean(metadata.target)},replayAvailable:Boolean(descriptor),recovery});
         if (run.state === 'failed' && !descriptor && !recovery && (metadata.hadReplay || metadata.replayUnavailable) && !['authentication','model_unavailable','capacity','input','unsupported_capability','preflight_required'].includes(run.terminal?.error?.category)) { view.reviewRequired=true;view.retryAvailable=false;view.recaptureAvailable=metadata.source==='wand';view.message='Exact Retry is unavailable after reload or expiry. Review the current message to generate a new request.'; }
         if (run.state === 'failed' && metadata.source === 'correction' && !recovery && !view.setupAction) { view.retryAvailable = false; view.reviewRequired = false; view.message += ' Reopen the original image and choose Adjust to send a new request, which may incur another charge.'; }
-        view.detailsAvailable = ['completed','failed','stale','save-indeterminate'].includes(run.state) && Boolean(metadata.artifactId && (sessionGenerationRecords.has(metadata.artifactId) || pendingGenerationRecords.has(metadata.artifactId)));
+        const selectedMedia = messageElement ? activeMediaForMessage(getContext().chat?.[metadata.target.messageId])?.item : null;
+        view.detailsAvailable = ['completed','failed','cancelled','stale','save-indeterminate'].includes(run.state) && (isCigOwnedMedia(selectedMedia) || Boolean(metadata.artifactId && (sessionGenerationRecords.has(metadata.artifactId) || pendingGenerationRecords.has(metadata.artifactId))));
         view.label = redactLocalDetailsText(view.label || metadata.label || '', detailsSecrets(), 240);
         runPresentation.render(view,parent);
+        if (messageElement && parent) renderedMessages.add(metadata.target.messageId);
         if (!['completed','failed','cancelled','stale'].includes(run.state)) activeVisible=true;
     }
+    // Persisted attachments still have Details after reload, or after their run expires.
+    const visibleDetailsRows = new Set();
+    for (const messageElement of document.querySelectorAll('.mes[mesid]')) {
+        const messageId = Number(messageElement.getAttribute('mesid'));
+        if (renderedMessages.has(messageId)) continue;
+        const media = activeMediaForMessage(getContext().chat?.[messageId])?.item;
+        const parent = messageElement.querySelector('.mes_block') || messageElement.querySelector('.mes_text');
+        if (!parent || !isCigOwnedMedia(media)) continue;
+        const id = `message:${messageId}`;
+        visibleDetailsRows.add(id);
+        runPresentation.render({id,state:'completed',label:'Image generation',detailsAvailable:true}, parent);
+    }
+    for (const id of messageDetailsRows) if (!visibleDetailsRows.has(id)) runPresentation.remove(id);
+    messageDetailsRows.clear(); for (const id of visibleDetailsRows) messageDetailsRows.add(id);
     if (activeVisible && !runClock) runClock = setInterval(renderGenerationRuns,1000);
     if (!activeVisible && runClock) { clearInterval(runClock);runClock=null; }
 }
@@ -2463,6 +2503,7 @@ function cigImageArrows(messageElement) {
 }
 
 function configureCigImageArrows(messageElement) {
+    renderGenerationRuns();
     configureCigViewerButton(messageElement);
     if (!imageNavigationContext(messageElement)) return;
     messageElement.find('.mes_img_swipe_left')
@@ -2702,6 +2743,11 @@ function openImageDetails(originToken, opener) {
 function openRunDetails(runId) {
     const origin = runOrigins.get(runId);
     if (!origin || origin.chatKey !== activeRunChatKey()) return;
+    const media = Number.isInteger(origin.target?.messageId) ? activeMediaForMessage(getContext().chat?.[origin.target.messageId])?.item : null;
+    if (isCigOwnedMedia(media)) {
+        requestDetails.open({record:media.cig_generation_record || null,artifactId:media.cig_artifact_id || media.cig_generation_record?.artifactId,deliveryStatus:'Saved chat attachment',activeSecrets:detailsSecrets(),opener:document.activeElement});
+        return;
+    }
     const record = pendingGenerationRecords.get(origin.artifactId) || sessionGenerationRecords.get(origin.artifactId);
     const run = generationCoordinator.get(runId);
     const pending = pendingArtifacts.list().find(entry => entry.id === origin.artifactId);
