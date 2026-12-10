@@ -4,13 +4,13 @@ Verified 2026-12-10 against clean v3 commit `560afbfb63e38d28e0d2fc995c732b1ac24
 
 ## Scope and isolation
 
-The opt-in helper `test/helpers/v3-release-dry-run.mjs` created disposable full HTTPS clones only under the assigned artifact root's `v3-validation/release` directory. It refuses to reuse an existing clone, verifies output stays under that directory, and never pushes, rewrites history, edits the installed profile, or invokes a provider. No package script or production import invokes it. The original worktree's HEAD, every existing ref, and main were captured before and after and matched exactly. Remote heads and tags from `git ls-remote` also matched before and after.
+The opt-in helper `test/helpers/v3-release-dry-run.mjs` created disposable HTTPS clones (a full comparison and a separate installer-shaped depth-one clone) only under the assigned artifact root's `v3-validation/release` directory. It refuses to reuse an existing clone, verifies output stays under that directory, and never pushes, rewrites history, edits the installed profile, or invokes a provider. No package script or production import invokes it. The original worktree's HEAD, every existing ref, and main were captured before and after and matched exactly. Remote heads and tags from `git ls-remote` also matched before and after.
 
-The canonical passing evidence is **`release/verified/`**, containing `release-mechanics.json`, `archive-entries.txt`, `candidate-560afbf.zip`, and `full-remote-clone/`. JSON includes every Git command, working directory, exit code, duration, stdout/stderr, inventories, runtime dependency edges, refs, and tree hashes. `release/` retains the first successful mechanics run; `release/final/failure.json` retains an additional integrity check that exposed platform line-ending conversion, described below. These directories are disposable local evidence, not release branches or tags in the real repository.
+The canonical full-clone/archive/merge evidence is **`release/verified/`**, containing `release-mechanics.json`, `archive-entries.txt`, `candidate-560afbf.zip`, and `full-remote-clone/`. JSON includes every Git command, working directory, exit code, duration, stdout/stderr, inventories, runtime dependency edges, refs, and tree hashes. `release/` retains the first successful mechanics run; `release/final/failure.json` retains an additional integrity check that exposed platform line-ending conversion, described below. These directories are disposable local evidence, not release branches or tags in the real repository.
 
 Environment: Windows `10.0.26300`, Node `v24.14.0`, Git `2.54.0.windows.1`, Intel Core i5-9300H at 2.40 GHz. The Windows system Git setting is `core.autocrlf=true`. File sizes below are summed logical file lengths, not filesystem allocated space or network transfer bytes. Timing is a single local observation.
 
-## Fresh default full remote clone
+## Fresh default full remote clone: comparison only
 
 The command was an ordinary remote clone with no shallow, single-branch, filter, reference, local-object, or alternate-object options:
 
@@ -19,7 +19,7 @@ git clone https://github.com/owler-tavern/context-image-generation.git <artifact
 git checkout v3
 ```
 
-The clone initially checked out main at the pinned main commit. `checkout v3` created its local tracking branch and resolved to the exact pinned v3 commit. `--is-shallow-repository` returned `false`; `.git/objects/info/alternates` was absent. Clone duration was 1.22 seconds. This exercises the default full-clone installation shape requested for comparison with SillyTavern; it does not execute a particular installed host's installer or establish its current flags/ref handling.
+The clone initially checked out main at the pinned main commit. `checkout v3` created its local tracking branch and resolved to the exact pinned v3 commit. `--is-shallow-repository` returned `false`; `.git/objects/info/alternates` was absent. Clone duration was 1.22 seconds. This is an ordinary full-clone comparison only. It does not match the pinned SillyTavern installer, which specifies depth one. The separate depth/ref-matching clone below addresses that installer shape; neither clone executes the native host endpoint.
 
 | Measurement | Files | Logical bytes |
 | --- | ---: | ---: |
@@ -31,6 +31,33 @@ The clone initially checked out main at the pinned main commit. `checkout v3` cr
 | ZIP file payload, uncompressed | 129 | 2,232,531 |
 
 `git count-objects -v` reported 3,284 packed objects in one pack, `size-pack: 11814` KiB, with zero loose objects or garbage before the local simulation. No shallow comparison is presented as equivalent to this full clone.
+
+## Separate installer-shaped shallow clone
+
+The pinned [SillyTavern extension install endpoint](https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/src/endpoints/extensions.js) sets clone depth to one and applies the requested branch when supplied. It uses its Git client abstraction. The pinned [Git client implementation](https://github.com/SillyTavern/SillyTavern/blob/82b64a45c34facbc98ff4b9f33c067d3ccab6a17/src/git/client.js) maps these options to system Git depth/branch flags; its builtin backend maps depth directly and branch to ref, enabling single-branch cloning when either depth or branch is specified. The helper fetched both pinned files, verified those mappings, and stored their source URLs, commit, and SHA-256 hashes in `release/installer-match/source-provenance.json`.
+
+A fresh HTTPS CLI clone used the system backend's **depth/ref shape**, explicitly requesting v3:
+
+```text
+git clone --depth 1 --branch v3 https://github.com/owler-tavern/context-image-generation.git <artifact-root>/v3-validation/release/installer-match/shallow-installer-clone
+```
+
+This is CLI shape-equivalent for the pinned depth/ref options, not byte-for-byte equivalence to all host Git backends. No native endpoint or builtin backend was executed. If the user does not request v3, the endpoint may select the repository's default branch instead; this run specifically measures the requested v3 candidate.
+
+| Installer-shaped measurement | Result |
+| --- | ---: |
+| HEAD | `560afbfb63e38d28e0d2fc995c732b1ac24dea05` |
+| Shallow repository / reachable commits | true / 1 |
+| Alternate object store | absent |
+| `.git` logical bytes / files | 1,830,399 / 27 |
+| Checkout logical bytes / files, excluding `.git` | 3,228,115 / 287 |
+| Packed objects / packs / size-pack | 311 / 1 / 1,730 KiB |
+| Historical PNG objects available | 0 of 6 |
+| Clone elapsed | 1.38 seconds |
+
+The six historical PNG blob IDs from the full-clone evidence were individually probed with `git cat-file -e`; all were absent, and the shallow repository's reachable-object listing contained no PNG paths. The current JPEG previews remain in the checkout. This is the installed-clone history distinction: the requested depth-one v3 clone avoids those old PNG objects, whereas the separate full clone still fetches reachable history. These logical sizes are local inventory, not measured wire bytes, and may vary with the Git backend or version.
+
+`release/installer-match/installer-match.json` records all commands, inventory, object probes, source provenance, and before/after refs. During this later run the original validation branch had advanced to `686de4e6d5da05cd3b2e724c9ac64854ca6f5bad`; that HEAD and every root ref remained unchanged, as did main `23d82eca5b175c19efc013ab1ccae6153701a50e` and remote heads/tags. The helper's installer-only mode preserves the current root snapshot while independently pinning the clone to 560afbf. No tag, merge, history rewrite, fetch into the root repository, or push occurred in this supplemental mode. The earlier full-clone/archive/ours-fast-forward evidence remains valid and was reused without repeating that work.
 
 ## Candidate archive and runtime closure
 
@@ -73,7 +100,7 @@ The local tag still resolves to the clean baseline; the original clone `v3` bran
 
 The default full clone still contains twelve reachable documentation image blobs totaling **11,398,223 raw bytes**: six old PNGs total **10,171,172 bytes**, plus six current JPEG previews total **1,227,051 bytes**. The PNGs remain reachable through existing public history even though the v3 checkout and candidate ZIP carry the compressed JPEGs. Those raw sizes are not additive predictions of compressed pack transfer size. Neither export-ignore nor checkout compression removes historical objects.
 
-The candidate ZIP therefore remains documentation-asset-bearing, not asset-free. No assets were relocated, remote refs deleted, garbage collection used to obscure reachable history, or published history rewritten. Full clone size/asset-history disposition remains a release decision. Manifest 3.0.0/release naming, native-host installation/rollback, live quality/paid route acceptance, and an approved real publication/main operation remain outside this dry run. The local mechanics passing does not close those gates.
+The candidate ZIP therefore remains documentation-asset-bearing, not asset-free. No assets were relocated, remote refs deleted, garbage collection used to obscure reachable history, or published history rewritten. Full-clone size/asset-history disposition remains a release decision for consumers of complete history. The measured installer-shaped depth-one v3 clone excludes the old PNG objects; it still includes current JPEG documentation assets. Manifest 3.0.0/release naming, native-host installation/rollback, live quality/paid route acceptance, and an approved real publication/main operation remain outside this dry run. The local mechanics passing does not close those gates.
 
 To repeat, pass a **new** directory under the assigned release artifact root (existing clones are refused):
 
@@ -81,4 +108,10 @@ To repeat, pass a **new** directory under the assigned release artifact root (ex
 node test/helpers/v3-release-dry-run.mjs C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/release/repeat-1
 ```
 
-The helper passed end-to-end in the canonical `verified` run. Its syntax check and whitespace checks for both new assigned files passed. No commits or pushes were performed in the original repository.
+Repeat only the installer-shaped clone in a new artifact directory (the existing `installer-match` clone is intentionally preserved):
+
+```powershell
+node test/helpers/v3-release-dry-run.mjs C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/release/installer-repeat-1 --installer-match-only
+```
+
+The helper passed end-to-end in the canonical `verified` full/archive/merge run and separately in the `installer-match` depth-one mode. Its syntax check and whitespace checks for both new assigned files passed. No commits or pushes were performed in the original repository.

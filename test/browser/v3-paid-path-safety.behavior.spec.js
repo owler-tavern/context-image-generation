@@ -16,7 +16,7 @@ for(const entry of ['wand','scene','adjust'])test(`${entry} requires explicit ge
  if(entry==='wand')await page.locator('.cig_message_gen').click();
  else await page.locator(entry==='scene'?'[data-details=generate-scene]':'[data-correction=submit]').evaluate(button=>{button.click();button.click();});
  await expect.poll(()=>host.providerCalls.length).toBe(1);await rerender(page);expect(host.providerCalls).toHaveLength(1);
- await expect.poll(()=>Boolean(release)).toBe(true);release();if(entry==='wand')await expect(page.locator('.cig-run[data-state=completed]')).toHaveCount(1);else await expect.poll(()=>page.evaluate(()=>host.settings['context-image-generation'].gallery.length)).toBe(2);
+ await expect.poll(()=>Boolean(release)).toBe(true);release();if(entry==='wand'){await expect(page.locator('.cig-run[data-state=completed]')).toHaveCount(1);}else{await expect.poll(()=>page.evaluate(()=>host.settings['context-image-generation'].gallery.length)).toBe(2);await expect(page.locator('.cig-run-title')).toContainText('Saved to gallery');}
  expect(host.providerCalls).toHaveLength(1);expect(host.unexpected).toEqual([]);expect(host.errors).toEqual([]);
 });
 test('Retry requires a click and rerendering cannot replay either request',async({page,context})=>{
@@ -28,7 +28,7 @@ test('reopening the same image while an identical scene request is active coales
  let release;const host=await installHost({page,context,initialSettings:{...settings,gallery:[seed()]},providerHandler:async route=>{await new Promise(resolve=>{release=resolve;});await route.fulfill({json:imageResponse});}});
  await prepare(page,host);await openDetailsEditor(page);await page.locator('[data-details=scene-draft]').fill('Exactly the same new scene');await page.locator('[data-details=generate-scene]').click();await expect.poll(()=>host.providerCalls.length).toBe(1);
  await openDetailsEditor(page);await page.locator('[data-details=scene-draft]').fill('Exactly the same new scene');await page.locator('[data-details=generate-scene]').click();await rerender(page);expect(host.providerCalls).toHaveLength(1);
- await expect.poll(()=>Boolean(release)).toBe(true);release();await expect.poll(()=>page.evaluate(()=>host.settings['context-image-generation'].gallery.length)).toBe(2);expect(host.providerCalls).toHaveLength(1);expect(host.unexpected).toEqual([]);expect(host.errors).toEqual([]);
+ await expect.poll(()=>Boolean(release)).toBe(true);release();await expect.poll(()=>page.evaluate(()=>host.settings['context-image-generation'].gallery.length)).toBe(2);await expect(page.locator('.cig-run-title')).toContainText('Saved to gallery');expect(host.providerCalls).toHaveLength(1);expect(host.unexpected).toEqual([]);expect(host.errors).toEqual([]);
 });
 test('failed Edit scene never exposes Retry and directs the user back to Details',async({page,context})=>{
  const host=await installHost({page,context,initialSettings:{...settings,gallery:[seed()]},providerHandler:route=>route.fulfill({status:503,body:'Unavailable'})});await prepare(page,host);await openDetailsEditor(page);await page.locator('[data-details=scene-draft]').fill('A revised scene');await page.locator('[data-details=generate-scene]').click();
@@ -36,7 +36,7 @@ test('failed Edit scene never exposes Retry and directs the user back to Details
 });
 test('redacted scene placeholders are sent literally and never resolved into credentials',async({page,context})=>{
  const host=await installHost({page,context,initialSettings:{...settings,gallery:[seed(`A sign says ${key} beneath the moon`)]}});await prepare(page,host);await openDetailsEditor(page);const draft=await page.locator('[data-details=scene-draft]').inputValue();expect(draft).not.toContain(key);expect(draft).toMatch(/redact/i);
- await page.locator('[data-details=generate-scene]').click();await expect.poll(()=>host.providerCalls.length).toBe(1);const scenePayload=JSON.stringify(host.providerCalls[0].messages);expect(scenePayload).toContain(draft);expect(scenePayload).not.toContain(key);expect(host.providerCalls[0].proxy_password).toBe(key);expect(host.unexpected).toEqual([]);
+ await page.locator('[data-details=generate-scene]').click();await expect.poll(()=>host.providerCalls.length).toBe(1);const scenePayload=JSON.stringify(host.providerCalls[0].messages);expect(scenePayload).toContain(draft);expect(scenePayload).not.toContain(key);expect(host.providerCalls[0].proxy_password).toBe(key);await expect(page.locator('.cig-run-title')).toContainText('Saved to gallery');expect(host.unexpected).toEqual([]);
 });
 for(const action of ['close','chat-switch','reload'])test(`busy Enter and double submit followed by ${action} cannot spend during admission`,async({page,context})=>{
  const id='connection:123e4567-e89b-42d3-a456-426614174099',ref='custom:123e4567-e89b-42d3-a456-426614174099';

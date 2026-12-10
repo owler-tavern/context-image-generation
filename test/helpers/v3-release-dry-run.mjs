@@ -46,8 +46,52 @@ function zipEntries(buffer){
     entries.push({name,compressed,bytes,content});pos+=46+nameBytes+extra+comment;
   }return entries;
 }
+// Separate opt-in installer-shaped clone: reuse the prior full-clone/archive/merge evidence.
+if(process.argv.includes('--installer-match-only')) {
+  const rootBefore={head:git(['rev-parse','HEAD']),refs:git(['show-ref']),main:git(['rev-parse','refs/heads/main'])};
+  assert.equal(rootBefore.main,main);
+  await mkdir(artifact,{recursive:true});const installerClone=path.join(artifact,'shallow-installer-clone');
+  try{await stat(installerClone);throw new Error('Refusing to reuse existing installer clone');}catch(error){if(error.code!=='ENOENT')throw error;}
+  try {
+    const sourceCommit='82b64a45c34facbc98ff4b9f33c067d3ccab6a17';
+    const sourceUrl='https://github.com/SillyTavern/SillyTavern/blob/'+sourceCommit+'/src/endpoints/extensions.js';
+    const rawUrl='https://raw.githubusercontent.com/SillyTavern/SillyTavern/'+sourceCommit+'/src/endpoints/extensions.js';
+    const response=await fetch(rawUrl);assert.equal(response.status,200,'Pinned installer source fetch');const source=await response.text();
+    assert.ok(/const cloneOptions = \{ depth: 1 \};/.test(source),'Installer depth one verified');
+    assert.ok(source.includes('cloneOptions.branch = branch'),'Explicit installer branch verified');
+    assert.ok(source.includes('git.clone(parsedUrl.href, extensionPath, cloneOptions)'),'Installer clone uses options verified');
+    const clientSourceUrl='https://github.com/SillyTavern/SillyTavern/blob/'+sourceCommit+'/src/git/client.js';
+    const clientRawUrl='https://raw.githubusercontent.com/SillyTavern/SillyTavern/'+sourceCommit+'/src/git/client.js';
+    const clientResponse=await fetch(clientRawUrl);assert.equal(clientResponse.status,200,'Pinned Git client source fetch');const clientSource=await clientResponse.text();
+    assert.ok(source.includes("from '../git/client.js'"),'Endpoint Git client import verified');
+    assert.ok(clientSource.includes("cloneOptions['--depth'] = depth")&&clientSource.includes("cloneOptions['--branch'] = branch"),'System backend CLI option mapping verified');
+    assert.ok(clientSource.includes('ref: branch')&&clientSource.includes('singleBranch: depth !== undefined || Boolean(branch)'),'Builtin backend depth/ref/singleBranch mapping verified');
+    const provenance={sourceCommit,sourceUrl,rawUrl,client:{sourceUrl:clientSourceUrl,rawUrl:clientRawUrl,sha256:createHash('sha256').update(clientSource).digest('hex'),systemMapping:{depth:'--depth',branch:'--branch'},builtinMapping:{depth:'depth',branch:'ref',singleBranch:true},executionScope:'System Git CLI shape-equivalent for depth/ref only; builtin backend not executed'},sha256:createHash('sha256').update(source).digest('hex'),verified:{depth:1,explicitBranch:'v3',cloneUsesOptions:true},scope:'Pinned endpoint and Git client depth/ref option equivalence; not byte-for-byte host installer equivalence or native-host execution'};
+    await writeFile(path.join(artifact,'source-provenance.json'),JSON.stringify(provenance,null,2));
+    const remoteBefore=git(['ls-remote','--heads','--tags',remote]);
+    git(['clone','--depth','1','--branch','v3',remote,installerClone],artifact);
+    const head=git(['rev-parse','HEAD'],installerClone);assert.equal(head,baseline);
+    assert.equal(git(['rev-parse','--is-shallow-repository'],installerClone),'true');
+    assert.equal(git(['rev-list','--count','HEAD'],installerClone),'1');
+    let alternates=false;try{await stat(path.join(installerClone,'.git/objects/info/alternates'));alternates=true;}catch(error){if(error.code!=='ENOENT')throw error;}assert.equal(alternates,false);
+    const fullEvidence=JSON.parse(await readFile(path.join(allowedArtifact,'verified/release-mechanics.json'),'utf8'));
+    const historicalPngs=fullEvidence.historyImages.entries.filter(entry=>entry.path.endsWith('.png'));assert.equal(historicalPngs.length,6);
+    const availability=[];for(const entry of historicalPngs){const args=['cat-file','-e',entry.id+'^{blob}'];const start=performance.now();const result=spawnSync('git',args,{cwd:installerClone,encoding:'utf8',windowsHide:true});
+      commands.push({cwd:installerClone,args,exit:result.status,ms:performance.now()-start,stdout:result.stdout||'',stderr:result.stderr||''});if(result.error)throw result.error;assert.ok([0,1,128].includes(result.status));
+      availability.push({...entry,available:result.status===0});}
+    assert.ok(availability.every(entry=>!entry.available),'Historical PNG objects absent from depth-one clone');
+    const reachable=git(['rev-list','--objects','--all'],installerClone).split('\n');assert.equal(reachable.filter(line=>/\.png$/i.test(line)).length,0);
+    const inventoryGit=await inventory(path.join(installerClone,'.git')),checkout=await inventory(installerClone,true);
+    const rootAfter={head:git(['rev-parse','HEAD']),refs:git(['show-ref']),main:git(['rev-parse','refs/heads/main'])};assert.deepEqual(rootAfter,rootBefore);
+    const remoteAfter=git(['ls-remote','--heads','--tags',remote]);assert.equal(remoteAfter,remoteBefore);
+    const report={status:'passed',baseline,main,provenance,environment:{node:process.version,platform:os.platform(),release:os.release(),git:git(['--version'])},clone:{remote,branch:'v3',depth:1,head,shallow:true,reachableCommitCount:1,alternates:false,git:inventoryGit,checkout,objects:git(['count-objects','-v'],installerClone)},historicalPngAvailability:availability,comparisonEvidence:path.join(allowedArtifact,'verified/release-mechanics.json'),rootBefore,rootAfter,remoteRefsUnchanged:true,noPush:true,noHistoryRewrite:true,commands};
+    await writeFile(path.join(artifact,'installer-match.json'),JSON.stringify(report,null,2));
+    console.log(JSON.stringify({status:report.status,head,shallow:true,gitBytes:inventoryGit.bytes,gitFiles:inventoryGit.files,checkoutBytes:checkout.bytes,checkoutFiles:checkout.files,historicalPngObjectsAvailable:availability.filter(entry=>entry.available).length},null,2));
+  }catch(error){await writeFile(path.join(artifact,'failure.json'),JSON.stringify({error:error.message,commands},null,2));throw error;}
+  process.exit(0);
+}
 const rootBefore={head:git(['rev-parse','HEAD']),refs:git(['show-ref']),main:git(['rev-parse','refs/heads/main'])};
-assert.equal(rootBefore.head,baseline);assert.equal(rootBefore.main,main);
+assert.equal(rootBefore.main,main); // Root HEAD may be the validation PR; the scratch candidate is pinned separately.
 await mkdir(artifact,{recursive:true});
 try{await stat(clone);throw new Error('Refusing to reuse existing scratch clone');}catch(error){if(error.code!=='ENOENT')throw error;}
 let report;
