@@ -13,7 +13,8 @@ jobs:
       - run: npm test
 
   browser:
-    runs-on: ubuntu-latest
+    # Keep browser dependency installation independent of ubuntu-latest image changes.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

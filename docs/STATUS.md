@@ -1,14 +1,32 @@
 # v3 status
 
-Updated 2026-12-09. Target branch: `codex/v3`. No v3 release, main merge or installed runtime change.
+Updated 2026-12-10. Target branch: `codex/v3`. No v3 release, main merge or installed runtime change.
 
 ## Objective
 
 Configure once, then illustrate a message or selected passage with one click. Five built-ins plus Custom API, global character/persona avatars and Gallery; no appearance/story/cinematic tools. All six approved UI concepts remain in release scope.
 
+## M8 user-testing follow-up
+
+The user reports that image generation works in the installed M8 branch. Screenshots exposed two layout bugs: empty Gallery preview sections ignored hidden attributes, and run status cards became extra columns beside messages. Hidden settings descendants now stay hidden. One status line per message lives inside the message content below the image, shows a live elapsed timer during a request, and offers Details for the currently displayed attachment after completion. Host arrow navigation selects that attachment's persisted record; records remain available after the session cache expires. Latest failures retain Retry/recovery controls while Details still describes the displayed saved image. Historical pending operations do not override a later successful request.
+
+Validation: 675 Node tests and the full 185-case browser suite passed, plus the additional failed-request/selected-image regression (four M8 cases passed together). Mobile/desktop placement and repeated generation are covered. Independent review findings were addressed. Native Tauri layout/swipe acceptance of the follow-up remains unverified; no paid requests were made by Codex.
+
+Branch cleanup removed 14 branch tips that exactly matched merged PRs #10–#23. Six remain: `main`, `v2`, `codex/v2.5`, `codex/v3`, `codex/v3-m8`, and `codex/settings-ui-redesign`. The settings redesign branch contains post-merge work and was retained. Development uses the separate Git worktree; the installed profile is unchanged by these edits.
+
+## Connection, scene editing and Gallery follow-up
+
+Connection now gives the model its full width, keeps search on demand, and groups routing, manual IDs, catalog metadata and opt-in logging under Advanced. The Done/back-to-chat button and persistent diagnostics export were removed. Diagnostics stays in Details; errors without Details expose a contextual export action, including failures before run admission.
+
+Details offers Edit scene and an explicit Generate new image action. The updated scene replaces the old text through the existing correction pipeline, with bounded inputs, opaque origin validation, current-route/chat checks, duplicate-submit protection and paid-result recovery. Chat edits append a new attachment; Gallery edits add a new item. Original records and images are retained. Cancelling or switching chats during custom-route review prevents dispatch. The editor states that current connection/preferences apply and announces admission progress.
+
+Gallery clearing now uses an extension-owned native confirmation and reports blocked/uncertain/error outcomes inline. Unsaved images still block destructive history mutations; saving or discarding them permits clearing. Referenced files, chat attachments and historical appearance data are preserved. The precise cause of the user's former native no-confirmation symptom was not reproduced; no unsupported host Popup incompatibility is claimed.
+
+Validation: **678 Node tests and 214 browser tests passed**. Independent functional review found no remaining blocker. Impeccable's isolated design and detector assessments found two P2 UX issues (duplicate setup instruction and silent scene admission); both were addressed. Its one broken-image warning is a false positive for the deliberately hidden, unset preview. The first hosted browser job failed before tests because ubuntu-latest resolved to Ubuntu 26.04 and required font packages were unavailable. The browser job is pinned to Ubuntu 24.04; its hosted rerun verifies that environment fix. Native host theme/contrast, screen-reader and user acceptance remain unverified. No paid provider calls or installed-profile edits were made by Codex. The separate development checkout remains on `codex/v3-m8`.
+
 ## Current milestone
 
-M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generation/pull/22), commit `2c0dbca`; exact-head and post-merge CI passed 654 Node tests and 162 browser cases. M7 request Details and captured-reference previews are implemented. Its Node suite passed **669/669**; its full Chromium suite passed **180/180**. Independent three-round review found no remaining P1/P2. All six approved UI concepts are implemented; M8 live acceptance/packaging/release remains ahead.
+M7 merged through [PR #23](https://github.com/owler-tavern/context-image-generation/pull/23), commit `ec7a6cc`; exact-head and post-merge CI passed 669 Node tests and 180 browser cases. M8 release preparation is in progress on `codex/v3-m8`: compressed concept previews, authentic historical-loader rollback fixtures, an avatar rollback fix and draft release/acceptance documentation. The locked dependency advisory audit found zero advisories; candidate suites passed **675 Node tests and 181 browser cases**. Independent review found no P1/P2 blocking a preparation draft. Live host/device/provider acceptance and asset-history disposition remain open; no release or main merge is complete.
 
 | Milestone | Status |
 | --- | --- |
@@ -21,7 +39,7 @@ M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generat
 | M5 viewer | Implemented: shared chat/Gallery dialog, collection navigation, zoom/pan, validated download and focus/scroll cleanup; 650 Node / 137 browser cases passed |
 | M6 correction | Implemented: 654 Node / 162 browser cases passed |
 | M7 Details | Implemented: redacted read-only facts/Copy, actual dimensions, delivery outcomes, captured previews and safe diagnostics; 669 Node / 180 browser cases passed |
-| M8 release | Live acceptance and release gates remain |
+| M8 release | Preparation in progress; paid live acceptance, packaging/history disposition and release remain open |
 
 ## Completed
 
@@ -64,7 +82,7 @@ M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generat
 
 - M8 release acceptance remains ahead. The manifest stays at its current version until the planned v3 release.
 - LinkAPI gateway support for separate native system instructions remains unverified; retain the working shape. Browser destination checks cannot establish DNS-aware backend egress policy. Actual installed host version, persistence, CORS, output dimensions/likeness, touch and quality acceptance remain unverified.
-- Planning PNG clone footprint remains unresolved before main merge; no external asset upload/history rewrite occurred.
+- Current concept previews are compressed to 1.23 MB; original PNG blobs remain reachable in Git history. No external original-asset upload or history rewrite occurred; full-clone footprint remains unresolved before main merge.
 - Unsaved paid-image bytes and unconfirmed Gallery restore history are session-only. Other host clients are outside this extension's write fences. Media payload limits do not cap total browser heap/decoded pixels.
 - The old shared Git metadata was no longer present. The preserved task checkout was reattached to isolated metadata cloned from verified base `3388130`; installed runtime and original repository metadata were unchanged by that recovery.
 
@@ -77,7 +95,7 @@ M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generat
 
 ## Next action
 
-Complete M8 live host/provider/device acceptance and resolve planning-asset clone footprint before packaging/version 3.0.0 and any main merge. Paid live calls require an explicitly authorized smoke-test session.
+Finish candidate archive/CI evidence, then connect the actual host/browser and obtain explicit approval for the bounded two-attempt paid smoke session in [M8 acceptance](v3/m8-release-acceptance.md). Resolve asset-history/ref disposition before version 3.0.0 or main merge.
 
 ---
 
@@ -113,6 +131,10 @@ Add the exact LinkAPI Nano Banana 2.1 model on `codex/v2.5`, preserving the prev
 
 Previous release objective:
 Ship the consolidated branch review and September 16 user feedback on `codex/v2.5`, preserving both local installations and existing user data.
+
+## Local Gallery follow-up
+
+A reported M8 Gallery screenshot exposed an empty generated-image preview. The settings content-section flex rule overrode the HTML hidden attribute. The local fix explicitly hides all hidden settings descendants, with a regression covering host flex styles and the visible empty Gallery state. Eight targeted settings/M8 browser tests passed. Not yet published or verified in the installed native host.
 
 ## Current milestone
 October 7 follow-up: LinkAPI `gemini-nano-banana-2.1` native Gemini integration is implemented and mock-verified on `codex/v2.5`; all 964 regression tests pass. Live provider/browser acceptance remains open.

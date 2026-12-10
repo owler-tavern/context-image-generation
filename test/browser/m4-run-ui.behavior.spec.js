@@ -121,3 +121,59 @@ test('changed target saves the result to gallery without attaching it or generat
   expect(await page.evaluate(() => host.media.length)).toBe(0);
   expect(host.providerCalls).toHaveLength(1);
 });
+
+
+for (const width of [375, 1024]) {
+ test(`one timer and image-specific Details stay below the image at ${width}px`, async ({page,context}) => {
+  await page.setViewportSize({width,height:900});
+  const releases=[];
+  const host=await installHost({page,context,providerHandler:async route=>{
+   await new Promise(resolve=>releases.push(resolve));
+   await route.fulfill({json:imageResponse});
+  }});
+  await host.load();
+  await page.addStyleTag({content:'.mes { display:flex; width:100%; } .mes_block { flex:1; min-width:0; }'});
+  await page.evaluate(()=>{
+   host.context.chat[0].mes='A quiet forest with a silver river';
+   const mes=document.querySelector('.mes');
+   const block=document.createElement('div'); block.className='mes_block';
+   block.append(mes.querySelector('.mes_text'),mes.querySelector('.extraMesButtons'));
+   mes.append(block);
+  });
+  await page.locator('.cig_message_gen').click();
+  const rows=page.locator('.mes_block > .cig-run');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText('Generating');
+  await expect(rows.first().locator('.cig-run-elapsed')).not.toHaveText('');
+  const initialElapsed=await rows.first().locator('.cig-run-elapsed').textContent();
+  await expect(rows.first().locator('.cig-run-elapsed')).not.toHaveText(initialElapsed);
+  await expect(rows.first().getByRole('button',{name:'Details',exact:true})).toBeHidden();
+  await expect.poll(()=>releases.length).toBe(1);
+  await page.evaluate(()=>{
+   const image=document.createElement('div');image.id='host-generated-image';
+   image.style.height='100px';image.textContent='Host image';
+   document.querySelector('.mes_block').append(image);
+  });
+  releases[0]();
+  await expect(rows.first()).toContainText('Completed');
+  await expect(rows.first().getByRole('button',{name:'Details',exact:true})).toBeVisible();
+  await page.locator('.cig_message_gen').click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.last()).toContainText('Generating');
+  await expect.poll(()=>releases.length).toBe(2);
+  const imageBox=await page.locator('#host-generated-image').boundingBox();
+  const first=await rows.first().boundingBox();
+  expect(first.y).toBeGreaterThanOrEqual(imageBox.y+imageBox.height);
+  expect(first.width).toBeCloseTo(imageBox.width,0);
+  releases[1]();
+  await expect(rows.last()).toContainText('Completed');
+  await expect(rows).toHaveCount(1);
+  await page.evaluate(async()=>{host.context.chat[0].extra.media_index=0;await host.emit('character_rendered',0);});
+  await expect(rows).toHaveCount(1);
+  await rows.getByRole('button',{name:'Details',exact:true}).click();
+  await expect(page.locator('dialog.cig-request-details')).toBeVisible();
+  await page.locator('[data-details=close]').click();
+  expect(host.providerCalls).toHaveLength(2);
+  expect(host.errors).toEqual([]);expect(host.unexpected).toEqual([]);
+ });
+}

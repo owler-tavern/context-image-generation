@@ -77,6 +77,9 @@ test('legacy image without scene requires explicit source or safe fallback', asy
   await expect(field(page,'error')).toContainText('reference'); expect(host.providerCalls).toHaveLength(0);
   await field(page,'source').check(); await field(page,'submit').click(); await expect.poll(() => host.providerCalls.length).toBe(1);
   expect(JSON.stringify(host.providerCalls[0])).toContain(png);
+  // Dispatch is not the end of the run: wait for the Gallery readback receipt
+  // before the page fixture is torn down.
+  await expect(page.locator('.cig-run-title')).toContainText('Saved to gallery');
 });
 
 test('deleted source file prevents an image-backed correction before provider dispatch', async ({page,context}) => {

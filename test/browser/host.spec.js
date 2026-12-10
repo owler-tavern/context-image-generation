@@ -55,7 +55,7 @@ test('cancel while a provider response is pending prevents attachment', async ({
     const initialStatus = await page.locator('#cig_settings_tab_setup').getAttribute('data-cig-status');
     await page.locator('.cig_message_gen').click();
     await expect.poll(() => host.providerCalls.length).toBe(1);
-    await page.locator('#cig_advanced_setup summary').click();
+    await page.locator('#cig_advanced_setup > summary').click();
     await expect(page.locator('#cig_cancel_generation')).toBeEnabled();
     await page.locator('#cig_cancel_generation').click();
     await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);

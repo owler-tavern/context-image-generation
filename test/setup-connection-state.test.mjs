@@ -29,5 +29,5 @@ test('readiness does not call an unresolved catalog model ready or demand experi
     assert.equal(deriveSetupReadiness(args).state, 'needs-method');
     const route = { transportId: 'openai-images', model: { routeEvidence: { state: 'configured' } } };
     assert.equal(deriveSetupReadiness({ ...args, route }).state, 'ready');
-    assert.match(deriveSetupReadiness({ ...args, route }).label, /not.*tried|try.*wand/i);
+    assert.match(deriveSetupReadiness({ ...args, route }).label, /Connection saved/i);
 });

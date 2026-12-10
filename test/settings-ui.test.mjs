@@ -75,7 +75,7 @@ test('requires an explicit route, then reports configured status without claimin
         ...input,
         route: { transportId: 'host', model: { routeEvidence: { state: 'configured' } } },
     }), {
-        state: 'ready', label: 'Configured. Image generation has not been tried with this model. Use the wand to try it.',
+        state: 'ready', label: 'Connection saved.',
     });
 });
 

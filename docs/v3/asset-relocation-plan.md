@@ -1,6 +1,8 @@
 # UI concept asset relocation plan
 
-Status: planned, not executed. The six approved full-size PNGs remain linked in this checkout. Total: 10,171,172 bytes. This gate must be completed before v3 merges to main.
+Status 2026-12-10: current-tree compression implemented. Six 1536×1024 JPEGs total 1,227,051 bytes, versus 10,171,172 bytes for the original PNGs (about 88% smaller). The originals remain in Git at `ec7a6ccb8f40590574b1e988ae8d6532563a0b22`; no history was rewritten. Current documentation uses readable JPEG previews.
+
+This closes the current checkout compression step only. The original external-release attachment plan below is not executed, and ordinary full clones can still fetch historical PNG blobs. The candidate ZIP retains compressed previews so its documentation links work; it is not asset-free. External hosting, final install-ref selection/history disposition and any asset-free distribution decision remain release gates. No claim of full-clone size reduction is made.
 
 1. Use GitHub release attachments for the six full-resolution reference images, outside the extension's Git tree. Create a documentation-only `v3-ui-concepts` release referencing an asset-free commit; do not add image blobs to its tag's commit tree. This is a separate asset publication, not the v3 product release.
 2. Upload the six files below and verify each downloaded attachment against its SHA-256 and byte size. Update the six links in `docs/v3/README.md` and any other image references only after those URLs work. Optionally keep small compressed review thumbnails with a declared size budget; approved full-resolution originals remain available through the release attachments.
@@ -16,4 +18,4 @@ Status: planned, not executed. The six approved full-size PNGs remain linked in 
 | `05-quick-correction.png` | 1,707,277 | `f6c4224c678d2bdc6ca45ce76672bd5b17527320caaaa770053ec7113d623d0f` |
 | `06-image-details.png` | 1,827,054 | `ddb07f9c358e9a22a2f4ba611f3ffda9ee151cb58baaeb1b2934216a376394bc` |
 
-Acceptance: verified external originals, working six concept links, asset-free runtime/source ZIP, and a measured fresh installation clone with the selected release refs. External upload, file removal and clone-history cleanup remain open; this document alone closes none of them.
+Acceptance: verified external originals, working six concept links, asset-free runtime/source ZIP, and a measured fresh installation clone with the selected release refs. External original-asset upload and clone-history disposition remain open. Full-size PNGs have been removed from the current tree; small JPEG previews remain in the candidate ZIP, so the asset-free distribution target is not yet met.

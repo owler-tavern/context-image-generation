@@ -6,10 +6,10 @@
     justify-content: space-between;
     gap: 0.5rem;
     min-width: 0;
-    padding: 0.5rem;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.25rem 0;
     margin: 0.5rem 0;
-    border: 1px solid var(--SmartThemeBorderColor, currentColor);
-    border-radius: 0.5rem;
 }
 
 .cig-run-status {

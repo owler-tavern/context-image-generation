@@ -14,11 +14,11 @@
             </div>
             <section id="cig_settings_panel_setup" class="cig-settings-panel" role="tabpanel" data-cig-panel="setup" aria-labelledby="cig_settings_tab_setup">
                 <div class="cig-setup-section">
-                    <h2>Connection</h2><p id="cig_catalog_status" class="cig-setting-help" role="status" aria-live="polite">Models update automatically when this connection is used in Settings. Refresh is also available.</p><section id="cig_retired_provider" hidden><p id="cig_retired_provider_text"></p><button id="cig_convert_retired" type="button" class="menu_button">Create Custom API draft</button><button id="cig_clear_retired_key" type="button" class="menu_button">Clear retired provider key</button></section>
-                    <div class="cig-connection-actions">
+                    <h2>Image connection</h2><p class="cig-setting-help">Set this once, then generate from chat.</p><section id="cig_retired_provider" hidden><p id="cig_retired_provider_text"></p><button id="cig_convert_retired" type="button" class="menu_button">Create Custom API draft</button><button id="cig_clear_retired_key" type="button" class="menu_button">Clear retired provider key</button></section>
+                    <div class="cig-connection-actions cig-connection-picker">
                         <div class="flex1"><label for="cig_provider">Generate images with</label><select id="cig_provider" class="cig-setting"></select></div>
-                        <input id="cig_edit_connection" class="menu_button" type="button" value="Edit connection" />
-                        <input id="cig_add_connection" class="menu_button" type="button" value="Add connection" />
+                        <button id="cig_edit_connection" class="menu_button" type="button" aria-label="Edit connection" title="Edit connection"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
+                        <input id="cig_add_connection" class="menu_button cig-quiet-action" type="button" value="+ Add connection" />
                     </div>
                 </div>
                 <small id="cig_provider_info" style="display: none; opacity: 0.8;"></small>
@@ -47,27 +47,28 @@
                 </section>
 
                 <div class="cig-model-selection">
-                    <div class="cig-setup-model-row">
-                        <div class="flex1"><label for="cig_model">Model</label><select id="cig_model" class="cig-setting"></select></div>
-                        <div class="cig-model-filter"><label for="cig_model_search">Search models</label><input id="cig_model_search" class="text_pole cig-model-search" type="search" placeholder="Filter available models" autocomplete="off" /></div>
-                        <input id="cig_model_refresh" class="menu_button" type="button" value="Refresh Models" aria-describedby="cig_model_refresh_hint" />
-                    </div>
+                    <div class="cig-setup-model-row"><div class="flex1"><label for="cig_model">Model</label><select id="cig_model" class="cig-setting"></select></div></div>
+                    <div class="cig-model-utilities"><input id="cig_model_refresh" class="menu_button cig-quiet-action" type="button" value="Refresh Models" aria-describedby="cig_model_refresh_hint" /><button id="cig_model_search_toggle" class="menu_button cig-quiet-action" type="button" aria-expanded="false" aria-controls="cig_model_search_panel">Search models</button><small id="cig_model_last_updated" class="cig-setting-help"></small></div>
+                    <div id="cig_model_search_panel" hidden><label for="cig_model_search">Search models</label><input id="cig_model_search" class="text_pole cig-model-search" type="search" placeholder="Filter available models" autocomplete="off" /></div>
+                    <p id="cig_catalog_status" class="cig-setting-help" role="status" aria-live="polite"></p>
+                    <small id="cig_host_compatibility_note" class="cig-capability-note" role="status" aria-live="polite" hidden></small>
+                </div>
+
+                <div class="cig-setup-readiness"><small id="cig_setup_status" class="cig-setup-status" role="status" aria-live="polite"></small><button id="cig_setup_fix" class="menu_button" type="button" hidden></button><small id="cig_setup_issue" class="cig-setup-issue" role="status" aria-live="polite" style="display: none;"></small><button id="cig_setup_issue_diagnostics" class="menu_button" type="button" hidden>Export diagnostics</button><small class="cig-setting-help">Use the wand in chat to generate an image.</small></div>
+
+                <details id="cig_advanced_setup" class="cig_advanced_setup"><summary>Advanced</summary>
                     <label class="checkbox_label"><input id="cig_show_all_models" type="checkbox" /><span>Show all returned models</span></label>
                     <div id="cig_model_method_container" class="flex-container flexFlowColumn" style="display: none;"><label for="cig_model_method">Generation method</label><select id="cig_model_method" class="cig-setting"></select><small id="cig_model_method_note" class="cig-setting-help"></small></div>
-                    <small class="cig-setting-help">Refresh Models checks the active connection and keeps your existing local choices.</small>
                     <small id="cig_model_refresh_hint" style="display: none; opacity: 0.8;"></small>
                     <small id="cig_model_note" style="display: none; opacity: 0.8;"></small>
                     <small id="cig_model_discovery_status" class="cig-model-discovery-status" role="status" aria-live="polite"></small>
                     <small id="cig_model_discovery_note" style="display: none; opacity: 0.8;"></small>
-                    <small id="cig_host_compatibility_note" class="cig-capability-note" role="status" aria-live="polite" hidden></small>
-                </div>
-
-                <details id="cig_model_manager" class="cig_model_manager"><summary>Enter a model ID</summary><div class="cig-manual-model-entry"><label for="cig_managed_model_id">Model ID</label><input id="cig_managed_model_id" class="text_pole" type="text" placeholder="Actual model ID" autocomplete="off" /><input id="cig_add_model" class="menu_button" type="button" value="Use model ID" /></div></details>
-
-                <div class="cig-setup-readiness"><small id="cig_setup_status" class="cig-setup-status" role="status" aria-live="polite"></small><button id="cig_setup_fix" class="menu_button" type="button" hidden></button><small id="cig_setup_issue" class="cig-setup-issue" role="status" aria-live="polite" style="display: none;"></small><small class="cig-setting-help">Use the wand in chat to generate an image.</small></div>
-
-                <details id="cig_advanced_setup" class="cig_advanced_setup"><summary>Troubleshooting</summary><label class="checkbox_label"><input id="cig_debug_logging" type="checkbox" /><span>Enable diagnostic logging</span></label><small>Logs include fixed event names and status codes, without prompts, image data or credentials.</small><button id="cig_retry_pending_scene_state" class="menu_button" type="button">Retry pending chat saves</button><div id="cig_provider_advanced_container" class="flex-container flexFlowColumn" style="display: none;"><small id="cig_provider_advanced_info" style="display: none; opacity: 0.8;"></small></div><div class="cig_advanced_run_controls"><button id="cig_cancel_generation" class="menu_button" type="button" style="display: none;" disabled>Cancel active generations</button><div class="cig-troubleshooting-actions"><button id="cig_show_preflight" class="menu_button" type="button">Inspect last plan</button><button id="cig_export_diagnostics" class="menu_button" type="button">Export diagnostics</button></div><pre id="cig_preflight_summary" role="status" style="display: none;"></pre></div></details>
-                <button id="cig_settings_done" type="button" class="menu_button">Done — back to chat</button>
+                    <label class="checkbox_label"><input id="cig_debug_logging" type="checkbox" /><span>Enable diagnostic logging</span></label><small>Turn on to reproduce a problem. Export diagnostics from image Details or a failed generation. Logs omit prompts, image data and credentials.</small>
+                    <button id="cig_retry_pending_scene_state" class="menu_button" type="button">Retry pending chat saves</button>
+                    <div id="cig_provider_advanced_container" class="flex-container flexFlowColumn" style="display: none;"><small id="cig_provider_advanced_info" style="display: none; opacity: 0.8;"></small></div>
+                    <div class="cig_advanced_run_controls"><button id="cig_cancel_generation" class="menu_button" type="button" style="display: none;" disabled>Cancel active generations</button><div class="cig-troubleshooting-actions"><button id="cig_show_preflight" class="menu_button" type="button">Inspect last plan</button></div><pre id="cig_preflight_summary" role="status" style="display: none;"></pre></div>
+                    <details id="cig_model_manager" class="cig_model_manager"><summary>Enter a model ID</summary><div class="cig-manual-model-entry"><label for="cig_managed_model_id">Model ID</label><input id="cig_managed_model_id" class="text_pole" type="text" placeholder="Actual model ID" autocomplete="off" /><input id="cig_add_model" class="menu_button" type="button" value="Use model ID" /></div></details>
+                </details>
             </section>
             <section id="cig_settings_panel_preferences" class="cig-settings-panel" role="tabpanel" data-cig-panel="preferences" aria-labelledby="cig_settings_tab_preferences" hidden>
                 <div id="cig_preferences_image" class="cig-preference-group" data-cig-preference-group="image">
@@ -98,7 +99,7 @@
                     <h2>Gallery</h2>
                     <button id="cig_gallery_restore" type="button" class="menu_button" hidden>Restore previous Gallery history</button><div id="cig_gallery_container" class="cig_gallery"></div>
                     <div id="cig_gallery_empty" class="cig_gallery_empty"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>No images yet. Use the wand on any RP message to generate an image.</span></div>
-                    <div class="cig-action-row"><button id="cig_clear_gallery" class="menu_button menu_button_icon" type="button" aria-label="Clear Gallery" title="Clear Gallery"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear Gallery</span></button></div>
+                    <div class="cig-action-row"><button id="cig_clear_gallery" class="menu_button menu_button_icon" type="button" aria-label="Clear Gallery" title="Clear Gallery"><i class="fa-solid fa-trash" aria-hidden="true"></i><span>Clear Gallery</span></button></div><p id="cig_gallery_status" class="cig-setting-help" role="status" aria-live="polite"></p>
                 </div>
 
             </section>

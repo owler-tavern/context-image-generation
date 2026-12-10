@@ -90,7 +90,7 @@ PNG concepts are visual references, not complete runtime specifications. Impleme
 
 ### UX-1 — Reliable saved setup
 
-![Saved setup](v3/assets/01-saved-setup.png)
+![Saved setup](v3/assets/01-saved-setup.jpg)
 
 **Intent:** configure a working provider/model once. Connection, Preferences and Gallery are the three extension tabs. Show selected connection/model, masked saved-key state, Refresh models, saved status, and Done. Endpoint/authentication details remain available in progressive disclosure.
 
@@ -102,7 +102,7 @@ PNG concepts are visual references, not complete runtime specifications. Impleme
 
 ### UX-2 — Predictable scene and references
 
-![Scene and references](v3/assets/02-scene-and-references.png)
+![Scene and references](v3/assets/02-scene-and-references.jpg)
 
 **Intent:** the message wand illustrates that message; valid highlighted prose illustrates the selected passage. Preserve the newer selection-across-menu-click fix.
 
@@ -116,7 +116,7 @@ PNG concepts are visual references, not complete runtime specifications. Impleme
 
 ### UX-3 — Inline progress and recovery
 
-![Progress and recovery](v3/assets/03-progress-and-recovery.png)
+![Progress and recovery](v3/assets/03-progress-and-recovery.jpg)
 
 **Intent:** remain in the conversation. Show preparation, provider waiting, saving and terminal status at the captured message. Elapsed time is factual; no fabricated percentage or ETA.
 
@@ -128,7 +128,7 @@ PNG concepts are visual references, not complete runtime specifications. Impleme
 
 ### UX-4 — Image viewing and Gallery
 
-![Viewer](v3/assets/04-image-viewer.png)
+![Viewer](v3/assets/04-image-viewer.jpg)
 
 **Intent:** open, inspect, browse and download without leaving the conversation. Extend the existing preview into a shared viewer with previous/next within the selected chat/Gallery collection, fit/reset/zoom, download and optional details.
 
@@ -138,7 +138,7 @@ PNG concepts are visual references, not complete runtime specifications. Impleme
 
 ### UX-5 — Lightweight correction
 
-![Correction](v3/assets/05-quick-correction.png)
+![Correction](v3/assets/05-quick-correction.jpg)
 
 **Intent:** an optional `Adjust…` action asks only `What should change?`. Keep saved setup, retain the original image, and use the common kernel. No mandatory preview before normal wand generation.
 
@@ -154,7 +154,7 @@ PNG concepts are visual references, not complete runtime specifications. Impleme
 
 ### UX-6 — Details on demand
 
-![Details](v3/assets/06-image-details.png)
+![Details](v3/assets/06-image-details.jpg)
 
 **Intent:** an optional read-only drawer shows effective scene text, connection/model, known image options, references actually used, omissions, and Copy scene text. Advanced troubleshooting/Export diagnostics is secondary.
 

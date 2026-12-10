@@ -80,9 +80,9 @@ test('settings keeps troubleshooting separate from connection details and manual
 
     const advanced = advancedMarkup();
     for (const id of [
-        'cig_provider_advanced_container', 'cig_show_preflight', 'cig_cancel_generation', 'cig_export_diagnostics',
+        'cig_provider_advanced_container', 'cig_show_preflight', 'cig_cancel_generation',
     ]) assert.match(advanced, new RegExp(`id="${id}"`));
-    assert.doesNotMatch(advanced, /id="cig_custom_connection_editor"|id="cig_model_manager"/);
+    assert.doesNotMatch(advanced, /id="cig_custom_connection_editor"/);
 });
 
 test('Setup exposes separate polite readiness and runtime issue status regions before Advanced', () => {

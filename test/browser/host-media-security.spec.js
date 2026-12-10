@@ -54,7 +54,7 @@ test('cancelling a pending character avatar read prevents provider dispatch', as
   try {
     await host.load(); await message(page); await page.locator('.cig_message_gen').click();
     await requested;
-    await page.locator('#cig_advanced_setup summary').click();
+    await page.locator('#cig_advanced_setup > summary').click();
     await page.locator('#cig_cancel_generation').click();
     await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
     release(); await completed;

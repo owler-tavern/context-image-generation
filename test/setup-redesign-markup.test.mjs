@@ -55,7 +55,7 @@ test('connection editor separates built-in credentials, custom routes, and troub
     assert.match(editor, /<details class="cig-custom-connection-advanced"/);
 
     const troubleshooting = setup.match(/<details id="cig_advanced_setup"[\s\S]*?<\/details>/)?.[0] || '';
-    for (const id of ['cig_show_preflight', 'cig_export_diagnostics', 'cig_preflight_summary', 'cig_cancel_generation', 'cig_provider_advanced_container']) {
+    for (const id of ['cig_show_preflight', 'cig_preflight_summary', 'cig_cancel_generation', 'cig_provider_advanced_container']) {
         assert.match(troubleshooting, new RegExp(`id="${id}"`), `missing troubleshooting control ${id}`);
     }
 });
