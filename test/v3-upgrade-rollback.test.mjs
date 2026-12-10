@@ -99,6 +99,9 @@ test('main 1.7.1 retains unknown custom provider strings but has no selectable U
     assert.equal(projectProviderUi(input.provider, input.model), undefined);
 });
 
+// Hash canonical LF text so Windows CRLF and Linux LF checkouts verify the same pinned source.
+const canonicalLfBytes = bytes => Buffer.from(bytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+
 // Validate the pinned dependency bytes using Git's blob-object hash, without Git.
 test('vendored main loader dependency provenance remains pinned', async () => {
     const { createHash } = await import('node:crypto');
@@ -108,10 +111,15 @@ test('vendored main loader dependency provenance remains pinned', async () => {
     for (const [path, expected] of Object.entries(provenance.gitBlobs)) {
         if (path === 'index.js') continue; // upstream blob records the origin of extracted declarations.
         const bytes = await readFile(new URL(`./fixtures/v171-loader/${path}`, import.meta.url));
-        assert.equal(createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex'), expected, path);
+        for (const checkoutBytes of [canonicalLfBytes(bytes), Buffer.from(canonicalLfBytes(bytes).toString('utf8').replace(/\n/g, '\r\n'))]) {
+            const canonical = canonicalLfBytes(checkoutBytes);
+            assert.equal(createHash('sha1').update(`blob ${canonical.length}\0`).update(canonical).digest('hex'), expected, path);
+        }
     }
     const loaderBytes = await readFile(new URL('./fixtures/v171-loader/loader.js', import.meta.url));
-    assert.equal(createHash('sha256').update(loaderBytes).digest('hex'), provenance.loaderSha256);
+    for (const checkoutBytes of [canonicalLfBytes(loaderBytes), Buffer.from(canonicalLfBytes(loaderBytes).toString('utf8').replace(/\n/g, '\r\n'))]) {
+        assert.equal(createHash('sha256').update(canonicalLfBytes(checkoutBytes)).digest('hex'), provenance.loaderCanonicalLfSha256);
+    }
 });
 
 test('supported v3 manual-model writer supplies the legacy mirror required by main rollback', async () => {

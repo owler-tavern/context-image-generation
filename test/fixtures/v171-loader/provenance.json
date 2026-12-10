@@ -29,5 +29,5 @@
   "extractedConstants": [
     "defaultSettings"
   ],
-  "loaderSha256": "6b53946a41ee036975756f61f73b9cd969d5edde542e09aaa2bb8f1069c4e092"
+  "loaderCanonicalLfSha256": "22b461319e1e228724289568430a07ffbb3ab831ca807d0c5fc0efc5c1b10dd2"
 }
