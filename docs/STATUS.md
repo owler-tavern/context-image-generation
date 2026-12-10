@@ -24,6 +24,10 @@ Gallery clearing now uses an extension-owned native confirmation and reports blo
 
 Validation: **678 Node tests and 214 browser tests passed**. Independent functional review found no remaining blocker. Impeccable's isolated design and detector assessments found two P2 UX issues (duplicate setup instruction and silent scene admission); both were addressed. Its one broken-image warning is a false positive for the deliberately hidden, unset preview. The first hosted browser job failed before tests because ubuntu-latest resolved to Ubuntu 26.04 and required font packages were unavailable. The browser job is pinned to Ubuntu 24.04; its hosted rerun verifies that environment fix. Native host theme/contrast, screen-reader and user acceptance remain unverified. No paid provider calls or installed-profile edits were made by Codex. The separate development checkout remains on `codex/v3-m8`.
 
+## Independent validation campaign
+
+A testing-only PR from `test/v3-validation` into `v3` records the requested safety, correctness, performance, recovery, migration, provider robustness, release dry run and accessibility work. The full local suites pass 747 Node tests and 238 browser cases. Known defects are filed as issues #25–#30 and reproduced separately; no production fixes are mixed into the review. Genuine scrubbed historical exports and manual axe/native acceptance remain open. See [validation results](V3_VALIDATION_REPORT.md) for evidence and limits. No paid calls, installed-profile edits or pushes to main were made.
+
 ## Current milestone
 
 PR #24 is merged, integrating M8 release preparation and the native-testing follow-ups. The user reports successful image generation and that the follow-up appears to work. The latest application changes passed 678 Node tests, 214 browser tests and all four push/PR jobs; the browser runner is pinned to Ubuntu 24.04. The canonical development/testing branch is now `v3`. Release acceptance, remaining security boundary disposition, asset-history/distribution decisions and final version/main release remain open; branch consolidation is not a release.

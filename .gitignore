@@ -22,3 +22,6 @@ Thumbs.db
 # Browser verification output
 test-results/
 playwright-report/
+
+# Opt-in validation probe output
+/scratch/v3-validation/

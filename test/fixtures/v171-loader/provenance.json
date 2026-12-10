@@ -1,0 +1,33 @@
+{
+  "commit": "23d82eca5b175c19efc013ab1ccae6153701a50e",
+  "manifest": {
+    "name": "context-image-generation",
+    "display_name": "Context Image Generation \ud83c\udf4c",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "BlueOwler (fork of Elouann)",
+    "description": "Gemini-powered image generation with avatar references and character context (Nano Banana). Fork adding LinkAPI provider support.",
+    "version": "1.7.1",
+    "homePage": "https://github.com/owler-tavern/context-image-generation",
+    "manifest_version": 3
+  },
+  "gitBlobs": {
+    "index.js": "08368877636bd2b7a6e67f0ff0ac148c7720db6a",
+    "lib/providers/registry.js": "56b9621399114a9308e287be61d03b411261787a",
+    "lib/providers/ui-projection.js": "1b2cfe83bdc72ecfee6fa6f405b7cd1872cdd17a",
+    "lib/providers/model-manager.js": "9a9aac87ffb5619fe051b989f70c150573f8c6f3"
+  },
+  "extractedFunctions": [
+    "getProviderApiKey",
+    "getProviderModelEntries",
+    "updateModelDropdown",
+    "loadSettings"
+  ],
+  "extractedConstants": [
+    "defaultSettings"
+  ],
+  "loaderSha256": "6b53946a41ee036975756f61f73b9cd969d5edde542e09aaa2bb8f1069c4e092"
+}
