@@ -1,6 +1,6 @@
 # v3 status
 
-Updated 2026-12-09. Target branch: `codex/v3`. No v3 release, main merge or installed runtime change.
+Updated 2026-12-10. Target branch: `codex/v3`. No v3 release, main merge or installed runtime change.
 
 ## Objective
 
@@ -8,7 +8,7 @@ Configure once, then illustrate a message or selected passage with one click. Fi
 
 ## Current milestone
 
-M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generation/pull/22), commit `2c0dbca`; exact-head and post-merge CI passed 654 Node tests and 162 browser cases. M7 request Details and captured-reference previews are implemented. Its Node suite passed **669/669**; its full Chromium suite passed **180/180**. Independent three-round review found no remaining P1/P2. All six approved UI concepts are implemented; M8 live acceptance/packaging/release remains ahead.
+M7 merged through [PR #23](https://github.com/owler-tavern/context-image-generation/pull/23), commit `ec7a6cc`; exact-head and post-merge CI passed 669 Node tests and 180 browser cases. M8 release preparation is in progress on `codex/v3-m8`: compressed concept previews, authentic historical-loader rollback fixtures, an avatar rollback fix and draft release/acceptance documentation. The locked dependency advisory audit found zero advisories; candidate suites passed **675 Node tests and 181 browser cases**. Independent review found no P1/P2 blocking a preparation draft. Live host/device/provider acceptance and asset-history disposition remain open; no release or main merge is complete.
 
 | Milestone | Status |
 | --- | --- |
@@ -21,7 +21,7 @@ M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generat
 | M5 viewer | Implemented: shared chat/Gallery dialog, collection navigation, zoom/pan, validated download and focus/scroll cleanup; 650 Node / 137 browser cases passed |
 | M6 correction | Implemented: 654 Node / 162 browser cases passed |
 | M7 Details | Implemented: redacted read-only facts/Copy, actual dimensions, delivery outcomes, captured previews and safe diagnostics; 669 Node / 180 browser cases passed |
-| M8 release | Live acceptance and release gates remain |
+| M8 release | Preparation in progress; paid live acceptance, packaging/history disposition and release remain open |
 
 ## Completed
 
@@ -64,7 +64,7 @@ M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generat
 
 - M8 release acceptance remains ahead. The manifest stays at its current version until the planned v3 release.
 - LinkAPI gateway support for separate native system instructions remains unverified; retain the working shape. Browser destination checks cannot establish DNS-aware backend egress policy. Actual installed host version, persistence, CORS, output dimensions/likeness, touch and quality acceptance remain unverified.
-- Planning PNG clone footprint remains unresolved before main merge; no external asset upload/history rewrite occurred.
+- Current concept previews are compressed to 1.23 MB; original PNG blobs remain reachable in Git history. No external original-asset upload or history rewrite occurred; full-clone footprint remains unresolved before main merge.
 - Unsaved paid-image bytes and unconfirmed Gallery restore history are session-only. Other host clients are outside this extension's write fences. Media payload limits do not cap total browser heap/decoded pixels.
 - The old shared Git metadata was no longer present. The preserved task checkout was reattached to isolated metadata cloned from verified base `3388130`; installed runtime and original repository metadata were unchanged by that recovery.
 
@@ -77,7 +77,7 @@ M6 merged through [PR #22](https://github.com/owler-tavern/context-image-generat
 
 ## Next action
 
-Complete M8 live host/provider/device acceptance and resolve planning-asset clone footprint before packaging/version 3.0.0 and any main merge. Paid live calls require an explicitly authorized smoke-test session.
+Finish candidate archive/CI evidence, then connect the actual host/browser and obtain explicit approval for the bounded two-attempt paid smoke session in [M8 acceptance](v3/m8-release-acceptance.md). Resolve asset-history/ref disposition before version 3.0.0 or main merge.
 
 ---
 

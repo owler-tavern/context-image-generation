@@ -1,3 +1,4 @@
+import { writeGlobalAvatarPreference } from './lib/legacy-avatar-preference.js';
 import { createRequestDetails, projectRequestDetails } from './lib/ui/request-details.js';
 import { createReferencePreviewCache } from './lib/scene-generation/reference-previews.js';
 import { createCorrectionDialog } from './lib/ui/correction-dialog.js';
@@ -2973,7 +2974,7 @@ jQuery(async () => {
     });
 
     $('#cig_use_avatars').on('change', function () {
-        extension_settings[extensionName].use_avatars = $(this).prop('checked');
+        writeGlobalAvatarPreference(extension_settings[extensionName], $(this).prop('checked'));
         saveSettingsDebounced();
     });
 
