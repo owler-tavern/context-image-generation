@@ -47,7 +47,7 @@ test('LinkAPI generation sends only captured selected credential and does not ex
     await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
     expect(host.providerCalls[0].proxy_password).toBe(selected);
     expect(JSON.stringify(host.providerCalls[0])).not.toContain(other);
-    await page.locator('#cig_advanced_setup summary').click();
+    await page.locator('#cig_advanced_setup > summary').click();
     await page.locator('#cig_show_preflight').click();
     const inspection = await page.locator('#cig_preflight_summary').textContent();
     expect(inspection).not.toContain(selected);

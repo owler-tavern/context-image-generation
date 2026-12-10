@@ -14,6 +14,16 @@ Validation: 675 Node tests and the full 185-case browser suite passed, plus the 
 
 Branch cleanup removed 14 branch tips that exactly matched merged PRs #10–#23. Six remain: `main`, `v2`, `codex/v2.5`, `codex/v3`, `codex/v3-m8`, and `codex/settings-ui-redesign`. The settings redesign branch contains post-merge work and was retained. Development uses the separate Git worktree; the installed profile is unchanged by these edits.
 
+## Connection, scene editing and Gallery follow-up
+
+Connection now gives the model its full width, keeps search on demand, and groups routing, manual IDs, catalog metadata and opt-in logging under Advanced. The Done/back-to-chat button and persistent diagnostics export were removed. Diagnostics stays in Details; errors without Details expose a contextual export action, including failures before run admission.
+
+Details offers Edit scene and an explicit Generate new image action. The updated scene replaces the old text through the existing correction pipeline, with bounded inputs, opaque origin validation, current-route/chat checks, duplicate-submit protection and paid-result recovery. Chat edits append a new attachment; Gallery edits add a new item. Original records and images are retained. Cancelling or switching chats during custom-route review prevents dispatch. The editor states that current connection/preferences apply and announces admission progress.
+
+Gallery clearing now uses an extension-owned native confirmation and reports blocked/uncertain/error outcomes inline. Unsaved images still block destructive history mutations; saving or discarding them permits clearing. Referenced files, chat attachments and historical appearance data are preserved. The precise cause of the user's former native no-confirmation symptom was not reproduced; no unsupported host Popup incompatibility is claimed.
+
+Validation: **678 Node tests and 214 browser tests passed**. Independent functional review found no remaining blocker. Impeccable's isolated design and detector assessments found two P2 UX issues (duplicate setup instruction and silent scene admission); both were addressed. Its one broken-image warning is a false positive for the deliberately hidden, unset preview. Native host theme/contrast, screen-reader and user acceptance remain unverified. No paid provider calls or installed-profile edits were made by Codex. The separate development checkout remains on `codex/v3-m8`.
+
 ## Current milestone
 
 M7 merged through [PR #23](https://github.com/owler-tavern/context-image-generation/pull/23), commit `ec7a6cc`; exact-head and post-merge CI passed 669 Node tests and 180 browser cases. M8 release preparation is in progress on `codex/v3-m8`: compressed concept previews, authentic historical-loader rollback fixtures, an avatar rollback fix and draft release/acceptance documentation. The locked dependency advisory audit found zero advisories; candidate suites passed **675 Node tests and 181 browser cases**. Independent review found no P1/P2 blocking a preparation draft. Live host/device/provider acceptance and asset-history disposition remain open; no release or main merge is complete.

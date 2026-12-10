@@ -1,3 +1,4 @@
+@import url('./lib/ui/gallery-clear-confirmation.css');
 @import url('./lib/ui/request-details.css');
 @import url('./lib/ui/correction-dialog.css');
 @import url('./lib/ui/image-viewer.css');
@@ -596,3 +597,17 @@
 .cig_gallery_item { aspect-ratio: auto; }
 .cig_gallery_preview { position: relative; display: block; aspect-ratio: 1; }
 .cig_gallery_item_overlay { position: static; opacity: 1; pointer-events: auto; padding: 4px; }
+
+/* One-time connection setup: full-width model and quieter utility actions. */
+#cig_settings_panel_setup .cig-connection-picker { display:grid; grid-template-columns:minmax(0,1fr) 44px; align-items:end; }
+#cig_settings_panel_setup .cig-connection-picker > .flex1 { min-width:0; }
+#cig_settings_panel_setup .cig-connection-picker #cig_add_connection { grid-column:1 / -1; justify-self:start; width:auto; }
+#cig_settings_panel_setup .cig-quiet-action { border:0; background:transparent; box-shadow:none; width:auto; margin:0; padding-inline:0.25rem; text-align:start; }
+#cig_settings_panel_setup .cig-setup-model-row { display:block; min-width:0; }
+#cig_settings_panel_setup .cig-setup-model-row select { width:100%; max-width:100%; min-width:0; }
+#cig_settings_panel_setup .cig-model-utilities { display:flex; flex-wrap:wrap; align-items:center; gap:0.5rem; }
+#cig_settings_panel_setup .cig-model-utilities .menu_button { min-height:44px; }
+#cig_settings_panel_setup #cig_model_last_updated { margin-inline-start:auto; }
+#cig_settings_panel_setup #cig_model_search_panel { min-width:0; }
+#cig_settings_panel_setup #cig_catalog_status:empty { display:none; }
+#cig_settings_panel_setup .cig_advanced_setup > :not(summary) { margin-top:0.6rem; }

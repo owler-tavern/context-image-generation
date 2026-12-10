@@ -1,8 +1,9 @@
+import { createGalleryClearConfirmation } from './lib/ui/gallery-clear-confirmation.js';
 import { writeGlobalAvatarPreference } from './lib/legacy-avatar-preference.js';
 import { createRequestDetails, projectRequestDetails } from './lib/ui/request-details.js';
 import { createReferencePreviewCache } from './lib/scene-generation/reference-previews.js';
 import { createCorrectionDialog } from './lib/ui/correction-dialog.js';
-import { buildCorrectionPrompt } from './lib/scene-generation/correction.js';
+import { buildCorrectionPrompt, buildUpdatedScenePrompt } from './lib/scene-generation/correction.js';
 import { createReplayStore, createReplayDescriptor, compareReplayDescriptor, fingerprintReplayBytes } from './lib/scene-generation/replay-store.js';
 import { createRunPresentation } from './lib/ui/run-presentation.js';
 import { projectRunView } from './lib/ui/run-state.js';
@@ -168,10 +169,9 @@ const runPresentation = createRunPresentation({ document,
     onSave: id => { const artifactId = runOrigins.get(id)?.artifactId; if (artifactId) return saveRecovery.retry(artifactId, () => persistPendingToGallery(artifactId)).catch(error => showGenerationError(error)); },
     onDetails: id => {
         if (!id.startsWith('message:')) return openRunDetails(id);
-        const media = activeMediaForMessage(getContext().chat?.[Number(id.slice(8))])?.item;
-        if (!isCigOwnedMedia(media)) return;
-        requestDetails.open({record:media.cig_generation_record || null,artifactId:media.cig_artifact_id || media.cig_generation_record?.artifactId,deliveryStatus:'Saved chat attachment',activeSecrets:detailsSecrets(),opener:document.activeElement});
+        openMessageImageDetails(Number(id.slice(8)));
     },
+    onDiagnostics: () => exportDiagnostics(),
     onDownload: id => { const artifactId = runOrigins.get(id)?.artifactId; if (artifactId) downloadPendingArtifact(artifactId); },
 });
 
@@ -248,7 +248,7 @@ function renderGenerationRuns() {
         const descriptor = replayStore.peek(run.runId);
         const view = projectRunView({run,metadata:{...metadata,recaptureAvailable:metadata.source==='wand' && Boolean(metadata.target)},replayAvailable:Boolean(descriptor),recovery});
         if (run.state === 'failed' && !descriptor && !recovery && (metadata.hadReplay || metadata.replayUnavailable) && !['authentication','model_unavailable','capacity','input','unsupported_capability','preflight_required'].includes(run.terminal?.error?.category)) { view.reviewRequired=true;view.retryAvailable=false;view.recaptureAvailable=metadata.source==='wand';view.message='Exact Retry is unavailable after reload or expiry. Review the current message to generate a new request.'; }
-        if (run.state === 'failed' && metadata.source === 'correction' && !recovery && !view.setupAction) { view.retryAvailable = false; view.reviewRequired = false; view.message += ' Reopen the original image and choose Adjust to send a new request, which may incur another charge.'; }
+        if (run.state === 'failed' && metadata.source === 'correction' && !recovery && !view.setupAction) { view.retryAvailable = false; view.reviewRequired = false; view.message += metadata.sceneEdit ? ' Reopen Details and choose Edit scene to send another request, which may incur a charge.' : ' Reopen the original image and choose Adjust to send a new request, which may incur another charge.'; }
         const selectedMedia = messageElement ? activeMediaForMessage(getContext().chat?.[metadata.target.messageId])?.item : null;
         view.detailsAvailable = ['completed','failed','cancelled','stale','save-indeterminate'].includes(run.state) && (isCigOwnedMedia(selectedMedia) || Boolean(metadata.artifactId && (sessionGenerationRecords.has(metadata.artifactId) || pendingGenerationRecords.has(metadata.artifactId))));
         view.label = redactLocalDetailsText(view.label || metadata.label || '', detailsSecrets(), 240);
@@ -318,7 +318,9 @@ const correctionOrigins = new WeakMap();
 const artifactChatContexts = new Map();
 let previewArtifact = null;
 const correctionLocks = new WeakSet();
-const requestDetails = createRequestDetails({ readPreviews: id => referencePreviews.get(id), subscribePreviews: listener => referencePreviews.subscribe(listener), onDiagnostics: exportDiagnostics });
+const galleryClearConfirmation = createGalleryClearConfirmation();
+let galleryClearBusy = false;
+const requestDetails = createRequestDetails({ readPreviews: id => referencePreviews.get(id), subscribePreviews: listener => referencePreviews.subscribe(listener), onDiagnostics: exportDiagnostics, onGenerateScene: submitUpdatedScene });
 const correctionDialog = createCorrectionDialog({ onSubmit: submitCorrection, onGenerateCurrent: generateCurrentForCorrection });
 const imageViewer = createImageViewer({ onDetails: (item, opener) => openImageDetails(item.originToken, opener), onAdjust: (item, opener) => openCorrection(item.originToken, opener), read: (item, { signal }) => readHostImage(item.source, { kind: 'gallery', signal }) });
 const galleryImageDisposers = new WeakMap();
@@ -346,7 +348,7 @@ window.addEventListener('pagehide', event => { if (!event.persisted) { m4Dispose
 window.addEventListener('beforeunload', event => {
     if (pendingArtifacts.hasRetained()) { event.preventDefault(); event.returnValue = ''; }
 });
-window.addEventListener('pagehide', event => { if (!event.persisted) { pendingArtifacts.clear(); galleryImageViews.dispose(); imageViewer.dispose(); correctionDialog.dispose(); requestDetails.dispose(); referencePreviews.dispose(); sessionGenerationRecords.clear(); safeRunPlanInspections.clear(); artifactChatContexts.clear(); previewArtifact = null; } });
+window.addEventListener('pagehide', event => { if (!event.persisted) { galleryClearConfirmation.dispose(); pendingArtifacts.clear(); galleryImageViews.dispose(); imageViewer.dispose(); correctionDialog.dispose(); requestDetails.dispose(); referencePreviews.dispose(); sessionGenerationRecords.clear(); safeRunPlanInspections.clear(); artifactChatContexts.clear(); previewArtifact = null; } });
 
 window.addEventListener('pagehide', event => { if (!event.persisted) { sceneStateRetries.dispose(); sceneRetryEntries.clear(); } });
 
@@ -506,6 +508,10 @@ function renderSetupTabStatus(readiness) {
 function renderSetupRuntimeIssue() {
     const $issue = $('#cig_setup_issue');
     $issue.text(setupRuntimeIssue || '').toggle(Boolean(setupRuntimeIssue));
+    const latest = generationCoordinator.list().filter(run => runOrigins.get(run.runId)?.chatKey === activeRunChatKey()).at(-1);
+    const artifactId = latest && runOrigins.get(latest.runId)?.artifactId;
+    const hasDetails = artifactId && (sessionGenerationRecords.has(artifactId) || pendingGenerationRecords.has(artifactId));
+    $('#cig_setup_issue_diagnostics').prop('hidden', !setupRuntimeIssue || Boolean(hasDetails));
     renderSetupReadiness(extension_settings[extensionName] || {});
 }
 
@@ -667,7 +673,7 @@ async function fetchManagedProviderModels({ automatic = false } = {}) {
     const provider = getProviderDefinition(providerId);
     if ((!custom && !provider) || custom?.enabled === false) return;
     const key = getProviderApiKey(settings, providerId);
-    $('#cig_catalog_status').text('Your saved model list is available. Catalog entries are unverified until generation succeeds.');
+    $('#cig_catalog_status').text('Saved model list available.');
     $('#cig_settings').attr('data-cig-catalog-pending', 'true');
     const requiresKey = custom ? (custom.catalogAuth ? custom.catalogAuth !== 'none' : Boolean(custom.credentialRef)) : Boolean(provider.credentialKey);
     if (requiresKey && !key) { $('#cig_settings').attr('data-cig-catalog-pending', 'false'); return; }
@@ -701,7 +707,7 @@ async function fetchManagedProviderModels({ automatic = false } = {}) {
         if (outcome.result?.warning && !automatic) toastr.info(outcome.result.warning.userMessage || 'The saved model list was kept.', 'Context Image Generation');
         if (outcome.status === 'refreshed') {
             const partial = ['makersuite', 'openrouter'].includes(providerId) || outcome.result.evidence?.partial === true || outcome.result.evidence?.completeness === 'partial';
-            $('#cig_catalog_status').text(partial ? 'Updated from the host catalog. This host may return only part of the provider catalog. New IDs are unverified.' : 'Models updated. New IDs are unverified; your selected model is unchanged.');
+            $('#cig_catalog_status').text(partial ? 'Models updated. This host may return a partial list.' : 'Models updated; your selection is unchanged.');
         } else if (outcome.status === 'manual-only') $('#cig_catalog_status').text('This connection does not offer a model catalog. Add a model ID in Advanced.');
         else if (outcome.status === 'failed') $('#cig_catalog_status').text('Could not update models. Your saved list and selected model were kept.');
         if (outcome.status === 'refreshed') {
@@ -1105,6 +1111,7 @@ function updateModelDropdown() {
         if (discovery.lastRefresh) statusParts.push(`Last refreshed: ${new Date(discovery.lastRefresh).toLocaleString()}`);
     } else if (!discovery.refreshEnabled && discovery.disabledReason) statusParts.push(discovery.disabledReason);
     $('#cig_model_discovery_status').text(statusParts.join(' · '));
+    $('#cig_model_last_updated').text(discovery.lastRefresh ? `Updated ${new Date(discovery.lastRefresh).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}` : '');
     $('#cig_model_refresh')
         .toggle(discovery.refreshEnabled)
         .prop('disabled', !discovery.refreshEnabled)
@@ -1639,9 +1646,9 @@ async function captureSceneGenerationRequest(request) {
     if (correction) {
         if (request.useSource && (!snapshot.referencesEnabled || !supportsCorrectionSource(extension_settings[extensionName]))) throw new Error('This route cannot use the source image. Reopen Adjust to review text-only correction.');
         if (!correction.scene && !request.useSource) throw new Error('This image needs an explicit source reference because its scene text is unavailable.');
-        const scene = buildCorrectionPrompt({ scene: correction.scene, change: request.prompt });
+        const scene = request.replaceScene ? buildUpdatedScenePrompt(request.prompt) : buildCorrectionPrompt({ scene: correction.scene, change: request.prompt });
         planInput = { ...planInput, originArtifactId: correction.artifactId,
-            idempotencyKey: JSON.stringify(['correction', correction.chatKey, correction.artifactId, request.destination, request.target || null, request.prompt, request.useSource]),
+            idempotencyKey: JSON.stringify(['correction', correction.chatKey, correction.artifactId, request.destination, request.target || null, request.prompt, request.useSource, request.replaceScene === true]),
             prompt: { ...planInput.prompt, sourceMessage: scene, messageContent: scene, descriptionText: correction.contextualReferences ? planInput.prompt.descriptionText : '', nearbyMessages: [], focusText: null },
             scene: { schema: 1, sourcePassage: scene, prompt: scene } };
     }
@@ -1849,9 +1856,9 @@ const sceneGenerationKernel = createSceneGenerationKernel({
         const execution = generationCoordinator.enqueue(plan, run);
         const prior = request.source==='retry' ? runOrigins.get(request.originRunId) : null;
         if (!runOrigins.has(execution.runId)) runOrigins.set(execution.runId,{chatKey:activeRunChatKey(),target:cloneSnapshot(request.target),source:prior?.source || request.source,
-            destination:request.destination,sender:request.sender || '',providerId:snapshot.planInput.resolved.providerId,label:redactLocalDetailsText(`${snapshot.providerRoute.provider.label || snapshot.planInput.resolved.providerId} · ${snapshot.planInput.resolved.modelId}`, detailsSecrets(), 240)});
+            destination:request.destination,sceneEdit:request.replaceScene === true,sender:request.sender || '',providerId:snapshot.planInput.resolved.providerId,label:redactLocalDetailsText(`${snapshot.providerRoute.provider.label || snapshot.planInput.resolved.providerId} · ${snapshot.planInput.resolved.modelId}`, detailsSecrets(), 240)});
         rememberSafePlan(execution.runId, plan, Object.values(privateGenerationCredentials.get(snapshot.settingsSnapshot) || {}));
-        if (request.source === 'correction') { correctionDialog.close(); imageViewer.close(); }
+        if (request.source === 'correction') { correctionDialog.close(); if (request.replaceScene) requestDetails.close(); imageViewer.close(); }
         updateGenerationCancellationControl();renderGenerationRuns();
         return execution;
     },
@@ -2646,15 +2653,27 @@ function injectAllMessageButtons() {
 }
 
 function guardPendingGalleryChanges() {
-    if (uncertainGalleryMutation) { toastr.info('Restore the unconfirmed Gallery history before removing more images.', 'Context Image Generation'); return true; }
-    if (!pendingArtifacts.hasRetained()) return false;
-    toastr.info('Save or discard the unsaved images before deleting Gallery history.', 'Context Image Generation');
+    const message = uncertainGalleryMutation ? 'Restore the unconfirmed Gallery history before removing more images.' : pendingArtifacts.hasRetained() ? 'Save or discard unsaved images before clearing Gallery history.' : '';
+    if (!message) return false;
+    $('#cig_gallery_status').text(message);
+    toastr.info(message, 'Context Image Generation');
     return true;
 }
 
 async function clearGallery() {
-    if (guardPendingGalleryChanges() || !await confirmDestructiveAction('Clear Gallery history? Historical references and saved files are preserved.', 'Clear Gallery')) return;
-    await mutateGalleryHistory('clear');
+    if (galleryClearBusy) return;
+    $('#cig_gallery_status').text('');
+    if (guardPendingGalleryChanges()) return;
+    galleryClearBusy = true;
+    try {
+        if (!await galleryClearConfirmation.confirm({opener:document.getElementById('cig_clear_gallery')})) return;
+        if (guardPendingGalleryChanges()) return;
+        $('#cig_gallery_status').text('Clearing Gallery history…');
+        const result = await mutateGalleryHistory('clear');
+        if (result) $('#cig_gallery_status').text(result.status === 'confirmed' ? 'Gallery history cleared. Saved files and chat images were kept.' : 'Gallery save could not be confirmed. Restore the previous history before leaving.');
+    } catch {
+        $('#cig_gallery_status').text('Could not clear Gallery history. Your saved image files were kept. Please try again.');
+    } finally { galleryClearBusy = false; }
 }
 
 async function readGallerySettings() {
@@ -2737,7 +2756,15 @@ function rememberGenerationRecord(id, record) {
 function openImageDetails(originToken, opener) {
     const origin = correctionOrigins.get(originToken);
     if (!origin || origin.chatKey !== activeRunChatKey()) return;
-    requestDetails.open({ record: origin.record || null, artifactId: origin.artifactId, deliveryStatus: origin.destination === 'message' ? 'Saved chat attachment' : 'Gallery image', activeSecrets: detailsSecrets(), opener });
+    requestDetails.open({ record: origin.record || null, artifactId: origin.artifactId, originToken, canGenerateScene:Boolean(origin.scene.trim()), deliveryStatus: origin.destination === 'message' ? 'Saved chat attachment' : 'Gallery image', activeSecrets: detailsSecrets(), opener });
+}
+
+function openMessageImageDetails(messageId, opener = document.activeElement) {
+    const context = getContext(), message = context.chat?.[messageId];
+    const media = activeMediaForMessage(message)?.item;
+    if (!isCigOwnedMedia(media)) return;
+    const item = viewerArtifactItem({source:media.url,record:media.cig_generation_record || null,scene:media.cig_generation_record?.scene || '',artifactId:media.cig_artifact_id || media.cig_generation_record?.artifactId || `chat:legacy:${messageId}`,destination:'message',target:{chatId:context.chatId,messageId,messageFingerprint:getMessageFingerprint(message)},sender:message.is_user ? `{{user}} (${name1 || 'User'})` : `{{char}} (${message.name || context.name2 || 'Character'})`,chatId:context.chatId});
+    openImageDetails(item.originToken, opener);
 }
 
 function openRunDetails(runId) {
@@ -2745,7 +2772,7 @@ function openRunDetails(runId) {
     if (!origin || origin.chatKey !== activeRunChatKey()) return;
     const media = Number.isInteger(origin.target?.messageId) ? activeMediaForMessage(getContext().chat?.[origin.target.messageId])?.item : null;
     if (isCigOwnedMedia(media)) {
-        requestDetails.open({record:media.cig_generation_record || null,artifactId:media.cig_artifact_id || media.cig_generation_record?.artifactId,deliveryStatus:'Saved chat attachment',activeSecrets:detailsSecrets(),opener:document.activeElement});
+        openMessageImageDetails(origin.target.messageId);
         return;
     }
     const record = pendingGenerationRecords.get(origin.artifactId) || sessionGenerationRecords.get(origin.artifactId);
@@ -2772,6 +2799,17 @@ function openCorrection(originToken, opener) {
     if (!origin || origin.chatKey !== activeRunChatKey()) return;
     correctionDialog.open({ originId: originToken, hasScene: Boolean(origin.scene.trim()), canUseSource: Boolean(origin.source && supportsCorrectionSource(extension_settings[extensionName])),
         canGenerateCurrent: Boolean(origin.target && validateMessageTarget({target:origin.target,currentChatId:getContext().chatId,currentChat:getContext().chat}).safe), opener });
+}
+
+async function submitUpdatedScene({originToken,scene,signal}) {
+    const origin = correctionOrigins.get(originToken);
+    if (!origin || origin.chatKey !== activeRunChatKey() || correctionLocks.has(originToken)) throw new Error('Reopen image Details.');
+    const prompt = buildUpdatedScenePrompt(scene);
+    correctionLocks.add(originToken);
+    try {
+        return await productionGenerationEntrypoints.generateFromCorrection({originToken,admissionSignal:signal,destination:origin.destination,prompt,replaceScene:true,useSource:false,target:origin.target || null,sender:origin.sender || '',messageId:origin.target?.messageId ?? null,lifecycleEpoch:chatLifecycleEpoch.capture()});
+    } catch (error) { showGenerationError(error, 'Updated scene'); throw error; }
+    finally { correctionLocks.delete(originToken); }
 }
 
 async function submitCorrection({ originId, change, useSource, signal }) {
@@ -2899,7 +2937,6 @@ jQuery(async () => {
     });
 
     $('#cig_model').on('change', () => saveSettingsDebounced());
-    $('#cig_settings_done').on('click', () => { $('#cig_connection_editor').prop('hidden', true); document.querySelector('#cig_settings .inline-drawer-toggle')?.click(); document.querySelector('.cig_message_gen')?.focus(); });
     $('#cig_clear_retired_key').on('click', () => {
         const settings = extension_settings[extensionName];
         extension_settings[extensionName] = clearLegacyProviderKey(settings, settings.provider);
@@ -2917,11 +2954,12 @@ jQuery(async () => {
         saveSettingsDebounced();
     });
     $('#cig_provider').on('change', function () { useImageConnection($(this).val()); });
+    $('#cig_setup_issue_diagnostics').on('click', exportDiagnostics);
     $('#cig_setup_fix').on('click', function () {
         const state = $(this).attr('data-readiness');
         if (state === 'needs-key') openConnectionEditor(extension_settings[extensionName].provider);
         else if (state === 'needs-provider') openConnectionEditor('');
-        else $(state === 'needs-method' ? '#cig_model_method' : state === 'needs-model' ? '#cig_model' : '#cig_provider').trigger('focus');
+        else { if (state === 'needs-method') $('#cig_advanced_setup').prop('open', true); $(state === 'needs-method' ? '#cig_model_method' : state === 'needs-model' ? '#cig_model' : '#cig_provider').trigger('focus'); }
     });
     $('#cig_edit_connection').on('click', () => openConnectionEditor(extension_settings[extensionName].provider));
     $('#cig_add_connection').on('click', () => openConnectionEditor(''));
@@ -2963,7 +3001,6 @@ jQuery(async () => {
         cancelCancellableRuns(generationCoordinator);
     });
     $('#cig_show_preflight').on('click', renderAdvancedPlanInspector);
-    $('#cig_export_diagnostics').on('click', exportDiagnostics);
 
     $('#cig_custom_connection_list').on('change', function () {
         const settings = extension_settings[extensionName];
@@ -2996,6 +3033,12 @@ jQuery(async () => {
     $('#cig_model_method').on('change', function () { try { saveSelectedModelMethod($(this).val()); } catch (error) { showGenerationError(error, 'Save model method'); } });
     $('#cig_show_all_models').on('change', function () { extension_settings[extensionName].show_all_models = this.checked; updateModelDropdown(); saveSettingsDebounced(); });
     $('#cig_model_search').off('input').on('input', updateModelDropdown);
+    $('#cig_model_search_toggle').on('click', function () {
+        const open = $(this).attr('aria-expanded') !== 'true';
+        $(this).attr('aria-expanded', String(open)); $('#cig_model_search_panel').prop('hidden', !open);
+        if (open) $('#cig_model_search').trigger('focus');
+        else { $('#cig_model_search').val(''); updateModelDropdown(); }
+    });
     $('#cig_add_model').on('click', () => { try { saveManagedModel(); } catch (error) { showGenerationError(error, 'Save model'); } });
 
 
@@ -3053,7 +3096,7 @@ jQuery(async () => {
             saveSettings: async candidate => { Object.assign(settings, candidate); await saveSettings(); },
             readSettings: readGallerySettings,
         });
-        if (restored.status === 'confirmed') { uncertainGalleryMutation = null; $('#cig_gallery_restore').prop('hidden', true); }
+        if (restored.status === 'confirmed') { uncertainGalleryMutation = null; $('#cig_gallery_restore').prop('hidden', true); $('#cig_gallery_status').text('Previous Gallery history restored.'); }
         galleryRenderState.markDirty(); galleryRenderState.refresh();
     }); });
 
@@ -3083,7 +3126,7 @@ jQuery(async () => {
     document.addEventListener('click', onCigImageArrowClick, true);
 
     eventSource.on(event_types.CHAT_CHANGED, async () => {
-        requestDetails.close(); correctionDialog.close(); imageViewer.close();
+        galleryClearConfirmation.close(); requestDetails.close(); correctionDialog.close(); imageViewer.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();
@@ -3096,7 +3139,7 @@ jQuery(async () => {
     });
 
     eventSource.on(event_types.CHAT_CREATED, async () => {
-        requestDetails.close(); correctionDialog.close(); imageViewer.close();
+        galleryClearConfirmation.close(); requestDetails.close(); correctionDialog.close(); imageViewer.close();
         sceneStateRetries.cancelAll();
         sceneRetryEntries.clear();
         chatLifecycleEpoch.advance();

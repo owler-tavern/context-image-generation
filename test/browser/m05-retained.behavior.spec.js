@@ -90,7 +90,7 @@ test('the production plan inspector exposes safe route information without scene
   await page.locator('.cig_message_gen').click();
   await expect.poll(() => page.evaluate(() => host.chatSaves)).toBeGreaterThan(0);
   await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
-  await page.locator('#cig_advanced_setup summary').click();
+  await page.locator('#cig_advanced_setup > summary').click();
   await page.locator('#cig_show_preflight').click();
   const inspection = await page.locator('#cig_preflight_summary').textContent();
   expect(inspection).toContain('gpt-image-2');
@@ -142,6 +142,7 @@ test('Setup model search filters choices while preserving the selected model', a
   const host = await installHost({ page, context, initialSettings:{ provider:'makersuite', model:selected } });
   await host.load();
   await expect(page.locator('#cig_model')).toHaveValue(selected);
+  await page.locator('#cig_model_search_toggle').click();
   await page.locator('#cig_model_search').fill('3.1');
   await expect(page.locator('#cig_model option[value="gemini-3.1-flash-image-preview"]')).toHaveCount(1);
   await expect(page.locator('#cig_model option[value="gemini-3-pro-image-preview"]')).toHaveCount(0);

@@ -1,0 +1,7 @@
+.cig-gallery-clear-confirmation { box-sizing: border-box; width: min(94vw, 480px); max-width: 94vw; max-height: 90dvh; padding: 0; border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 8px; color: var(--SmartThemeBodyColor, #eee); background: var(--SmartThemeBlurTintColor, #222); }
+.cig-gallery-clear-confirmation::backdrop { background: rgb(0 0 0 / 75%); }
+.cig-gallery-clear-shell { display: flex; flex-direction: column; gap: 16px; padding: 20px; }
+.cig-gallery-clear-shell h2, .cig-gallery-clear-shell p { margin: 0; }
+.cig-gallery-clear-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.cig-gallery-clear-actions button { min-width: 44px; min-height: 44px; padding: 8px 12px; font: inherit; color: inherit; background: var(--SmartThemeQuoteColor, #444); border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 4px; cursor: pointer; }
+.cig-gallery-clear-actions button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

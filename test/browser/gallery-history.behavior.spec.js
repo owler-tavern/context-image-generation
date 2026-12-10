@@ -8,6 +8,7 @@ test('Gallery clear archives legacy dependencies without uploads or historical a
   await fixture.load(); await page.locator('[data-cig-tab="images-cast"]').click();
   await expect(page.locator('.cig_gallery_item')).toHaveCount(1);
   await page.locator('#cig_clear_gallery').click();
+  await page.locator('[data-gallery-clear=confirm]').click();
   await expect(page.locator('.cig_gallery_item')).toHaveCount(0);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('host-settings'))['context-image-generation']);
   expect(saved.gallery).toEqual([]); expect(saved.legacy_gallery_archive).toEqual([image]); expect(saved.rp_library).toEqual(library);
@@ -20,6 +21,7 @@ for (const wrapped of [false,true]) test(`an unconfirmed Gallery clear restores 
   await fixture.load(); await page.locator('[data-cig-tab="images-cast"]').click();
   await page.evaluate(() => { host.failSettings=true; });
   await page.locator('#cig_clear_gallery').click();
+  await page.locator('[data-gallery-clear=confirm]').click();
   await expect(page.locator('#cig_gallery_restore')).toBeVisible();
   await page.evaluate(() => { host.failSettings=false; });
   await page.locator('#cig_gallery_restore').click();

@@ -23,7 +23,7 @@ function troubleshootingMarkup() {
 
 test('Setup keeps connection editing beside the active connection and model selection before readiness', () => {
     const setup = setupMarkup();
-    const ids = ['cig_provider', 'cig_edit_connection', 'cig_add_connection', 'cig_connection_editor', 'cig_model', 'cig_model_search', 'cig_model_method_container', 'cig_setup_status', 'cig_setup_issue'];
+    const ids = ['cig_provider', 'cig_edit_connection', 'cig_add_connection', 'cig_connection_editor', 'cig_model', 'cig_model_search', 'cig_setup_status', 'cig_setup_issue'];
     const positions = ids.map((id) => setup.indexOf(`id="${id}"`));
     assert.ok(positions.every((position) => position >= 0), 'Setup exposes the active connection, model, status, and editor controls');
     assert.ok(positions.every((position, i) => i === 0 || position > positions[i - 1]), 'Setup follows connection, connection details, model, then readiness');
@@ -61,8 +61,8 @@ test('manual model entry is deliberately separate from the one selected model', 
 
 test('Troubleshooting contains diagnostics while connection editing remains separate', () => {
     const troubleshooting = troubleshootingMarkup();
-    assert.match(troubleshooting, /<summary>Troubleshooting<\/summary>/);
-    for (const id of ['cig_provider_advanced_container', 'cig_show_preflight', 'cig_cancel_generation', 'cig_export_diagnostics', 'cig_preflight_summary']) assert.match(troubleshooting, new RegExp(`id="${id}"`));
+    assert.match(troubleshooting, /<summary>Advanced<\/summary>/);
+    for (const id of ['cig_provider_advanced_container', 'cig_show_preflight', 'cig_cancel_generation', 'cig_preflight_summary']) assert.match(troubleshooting, new RegExp(`id="${id}"`));
     assert.doesNotMatch(troubleshooting, /id="cig_custom_connection_editor"|id="cig_provider_api_key"/);
 });
 

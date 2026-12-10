@@ -16,3 +16,10 @@
 .cig-details-shell [data-details="scene"] { max-height: min(34vh, 18rem); overflow: auto; }
 .cig-details-shell [data-details="scene"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-width: 480px) { .cig-details-shell header { top: -16px; } }
+
+.cig-request-details [hidden] { display: none !important; }
+.cig-details-scene-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.cig-details-shell [data-details="scene-editor"] { display: grid; gap: 8px; margin-top: 12px; }
+.cig-details-shell [data-details="scene-draft"] { width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; min-height: 9rem; max-height: 50vh; color: inherit; background: var(--SmartThemeBlurTintColor, #222); border: 1px solid var(--SmartThemeBorderColor, #777); border-radius: 4px; padding: 8px; font: inherit; }
+.cig-details-shell [data-details="scene-draft"]:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.cig-details-shell [data-details="scene-error"]:not(:empty) { color: var(--SmartThemeWarningColor, #d98c10); }

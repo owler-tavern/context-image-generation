@@ -24,7 +24,7 @@ test('diagnostic logging is off by default, safe when enabled, and survives relo
   await failGeneration(page, host, 1);
   expect(host.errors).toEqual([]);
   expect(logs).toEqual([]);
-  await page.locator('#cig_advanced_setup summary').click();
+  await page.locator('#cig_advanced_setup > summary').click();
   await expect(page.locator('#cig_debug_logging')).not.toBeChecked();
   await page.locator('#cig_debug_logging').check();
   await failGeneration(page, host, 2);
@@ -37,7 +37,7 @@ test('diagnostic logging is off by default, safe when enabled, and survives relo
   expect(JSON.stringify(logs)).not.toMatch(/private-fixture-key|Private fixture prompt|private-request-id/);
   await page.reload();
   await expect(page.locator('#cig_settings')).toBeAttached();
-  await page.locator('#cig_advanced_setup summary').click();
+  await page.locator('#cig_advanced_setup > summary').click();
   await expect(page.locator('#cig_debug_logging')).toBeChecked();
   expect(host.unexpected).toEqual([]);
 });
@@ -49,6 +49,7 @@ test('adding a model at capacity keeps the saved catalog and selected model', as
   await host.load();
   const before = await page.evaluate(() => structuredClone(host.settings['context-image-generation']));
   expect(before.model_records.makersuite).toHaveLength(1000);
+  await page.locator('#cig_advanced_setup > summary').click();
   await page.locator('#cig_model_manager summary').click();
   await page.locator('#cig_managed_model_id').fill('overflow-model');
   await page.locator('#cig_add_model').click();
