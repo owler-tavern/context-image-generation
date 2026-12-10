@@ -24,7 +24,7 @@ test('provider documentation distinguishes setup and size behavior by route', as
     assert.match(guide, /legacy LinkAPI Images recovery route intentionally maps and sends `size` unconditionally/);
 });
 
-test('exposes the provider Model Manager controls and documents merge-safe discovery', async () => {
+test('exposes manual model controls and documents merge-safe discovery', async () => {
     const [settings, readme] = await Promise.all([
         readFile(new URL('../settings.html', import.meta.url), 'utf8'),
         readFile(new URL('../README.md', import.meta.url), 'utf8'),
@@ -34,5 +34,5 @@ test('exposes the provider Model Manager controls and documents merge-safe disco
     assert.match(settings, /id="cig_model_refresh"/);
     assert.doesNotMatch(settings, /id="cig_fetch_provider_models"/);
     assert.match(settings, /id="cig_managed_model_id"/);
-    assert.match(readme, /Manage models/);
+    assert.match(readme, /Advanced → Enter a model ID/);
 });
