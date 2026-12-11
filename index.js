@@ -179,6 +179,12 @@ function activeRunChatKey(context = getContext()) {
     return JSON.stringify([String(context.chatId || ''), context.groupId || null, context.groupId ? null : context.characters?.[context.characterId]?.avatar || null]);
 }
 
+// Automatic Gallery reuse requires a resolved character or group namespace.
+function galleryOwnershipChatKey(context = getContext()) {
+    if (!context.chatId || (!context.groupId && !context.characters?.[context.characterId]?.avatar)) return null;
+    return activeRunChatKey(context);
+}
+
 function replayReviewError() { return Object.assign(new Error('The saved request changed or expired. Review the current message before generating again.'), { code:'REPLAY_REVIEW_REQUIRED' }); }
 
 function replayConfigurationState() {
@@ -1546,8 +1552,9 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
     const settingsSnapshot = createGenerationSettingsSnapshot(settings);
     const currentChatId = String(getContext().chatId || '');
     const previousImageEnabled = settingsSnapshot.use_previous_image === true;
+    const galleryChatKey = galleryOwnershipChatKey();
     const previousImageGallery = previousImageEnabled && Array.isArray(settingsSnapshot.gallery)
-        ? settingsSnapshot.gallery.filter(item => currentChatId && String(item?.chatId || '') === currentChatId && item?.chatKey === activeRunChatKey()) : [];
+        ? settingsSnapshot.gallery.filter(item => galleryChatKey && currentChatId && String(item?.chatId || '') === currentChatId && item?.chatKey === galleryChatKey) : [];
     const hostAppearanceContext = captureHostAppearanceContext();
     const hostReferenceState = captureHostReferenceState(hostAppearanceContext);
     const speakerId = getStableSpeakerIdentityId(sender, hostReferenceState.identities, hostAppearanceContext);
@@ -1624,7 +1631,7 @@ async function captureSceneGenerationRequest(request) {
     if (request.source === 'correction' && (!correction || correction.chatKey !== activeRunChatKey() || correction.destination !== request.destination || correctionLocks.has(request.originToken) === false)) throw new Error('Reopen the source image before adjusting it.');
     const originChatId = request.target?.chatId ?? origin.chatId;
     const recoveryChat = {
-        chatId: originChatId ?? null, groupId: origin.groupId || null, chatKey: capturedChatKey,
+        chatId: originChatId ?? null, groupId: origin.groupId || null, chatKey: galleryOwnershipChatKey(origin),
         requestBody: origin.groupId ? { id: originChatId } : { avatar_url: origin.characters?.[origin.characterId]?.avatar, file_name: originChatId },
     };
     const replayOriginal = request.source==='retry' ? replayStore.get(request.originRunId) : null;
@@ -1664,7 +1671,7 @@ async function captureSceneGenerationRequest(request) {
     privateReplayGuards.set(snapshot.settingsSnapshot,replayConfigurationState());
     const previousImageEnabled = snapshot.previousImageEnabled && (!correction || (request.replaceScene && correction.contextualReferences));
     const scopedRecoveryChat = correction && request.destination === 'preview-gallery'
-        ? { ...recoveryChat, chatId: correction.chatId, chatKey: correction.contextualReferences ? capturedChatKey : null }
+        ? { ...recoveryChat, chatId: correction.chatId, chatKey: correction.contextualReferences ? recoveryChat.chatKey : null }
         : recoveryChat;
     return Object.freeze({ ...snapshot, planInput, request, correction,
         trustedChatKey: correction ? (correction.contextualReferences ? correction.chatKey : null) : capturedChatKey,
@@ -2602,13 +2609,14 @@ const slashGenerationDelivery = createPreviewGalleryDeliveryAdapter({
     addToGallery: async (artifact, plan) => {
         const imageDataUrl = `data:${artifact.mimeType};base64,${artifact.imageData}`;
         const id = artifact.__cigRecoveryId;
+        const admittedChat = id ? pendingArtifacts.getMetadata(id)?.chat : null;
         if (id) {
             if (!pendingGenerationRecords.has(id)) pendingGenerationRecords.set(id, recordActualGeneration(plan, artifact, id));
             await persistPendingToGallery(id);
         }
         else await addToGallery(artifact.imageData, plan.prompt.sourceMessage, null, null, { mimeType: artifact.mimeType });
         const previewRecord = pendingGenerationRecords.get(id) || sessionGenerationRecords.get(id) || recordActualGeneration(plan,artifact,id || '');
-        previewArtifact = { record: previewRecord, source: imageDataUrl, artifactId: id || 'preview:generated', scene: previewRecord.scene, chatId: plan.target?.chatId || null, destination: 'preview-gallery' };
+        previewArtifact = { record: previewRecord, source: imageDataUrl, artifactId: id || 'preview:generated', scene: previewRecord.scene, chatId: admittedChat?.chatId ?? plan.target?.chatId ?? null, ownershipChatKey: admittedChat?.chatKey || null, destination: 'preview-gallery' };
         return { url: imageDataUrl };
     },
     showPreview: (url) => {
@@ -2824,7 +2832,7 @@ function openRunDetails(runId) {
 function viewerArtifactItem(data) {
     const originToken = Object.freeze({});
     const scene = typeof data.scene === 'string' ? data.scene : '';
-    correctionOrigins.set(originToken, Object.freeze({ ...data, scene, chatKey: activeRunChatKey(), contextualReferences: data.destination === 'message' || data.ownershipChatKey === activeRunChatKey() || artifactChatContexts.get(data.artifactId) === activeRunChatKey() || Boolean(typeof data.source === 'string' && (getContext().chat || []).some(message => message?.extra?.media?.some(media => isCigOwnedMedia(media) && media.url === data.source))) }));
+    correctionOrigins.set(originToken, Object.freeze({ ...data, scene, chatKey: activeRunChatKey(), contextualReferences: data.destination === 'message' || Boolean(data.ownershipChatKey && data.ownershipChatKey === galleryOwnershipChatKey()) || artifactChatContexts.get(data.artifactId) === activeRunChatKey() || Boolean(typeof data.source === 'string' && (getContext().chat || []).some(message => message?.extra?.media?.some(media => isCigOwnedMedia(media) && media.url === data.source))) }));
     return { source: data.source, prompt: projectRequestDetails({schema:1,scene:scene || data.displayPrompt || ''},{activeSecrets:detailsSecrets()}).scene, originToken };
 }
 

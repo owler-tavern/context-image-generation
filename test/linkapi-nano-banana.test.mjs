@@ -177,7 +177,7 @@ for (const [status, message, category] of [[401, 'Invalid key', 'authentication'
 test('HTTP-200 error envelopes use a fixed provider message without exposing the response', async () => {
     await assert.rejects(dispatch(async () => Response.json({ error: { message: 'Upstream route failed: fixture-key' } })), error => {
         assert.equal(error.category, 'provider_response');
-        assert.match(error.userMessage, /provider reported a generation error/);
+        assert.equal(error.userMessage, 'Image generation failed. Try again or check provider settings.');
         assert.doesNotMatch(error.userMessage, /Upstream route failed/);
         assert.doesNotMatch(error.message + error.userMessage, /fixture-key/);
         return true;
