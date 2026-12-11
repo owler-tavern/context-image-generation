@@ -73,3 +73,24 @@ test('host callback network errors retain a safe network classification', async 
         return true;
     });
 });
+
+test('host callback preserves opaque TypeError and nested HTTP status classifications', async () => {
+    for (const [upstream, category, status] of [
+        [new TypeError(`socket closed ${marker}`), 'network', undefined],
+        [Object.assign(new Error(`rejected ${marker}`), { response: { status: 401, body: marker } }), 'authentication', 401],
+    ]) {
+        await assert.rejects(DEFAULT_TRANSPORTS['host-chat-image'].generate({
+            plan: { resolved: { providerId: 'makersuite', modelId: 'gemini-2.5-flash-image' }, options: {} },
+            connection: {}, signal: new AbortController().signal,
+            transportContext: { requestSillyTavernImage: async () => { throw upstream; } },
+        }), error => {
+            assert.equal(error.category, category);
+            assert.equal(error.status, status);
+            assert.equal(attachNormalizedProviderError(error).category, category);
+            assert.equal(error.cause, undefined);
+            assert.equal(error.response, undefined);
+            assert.doesNotMatch(JSON.stringify(error, Object.getOwnPropertyNames(error)) + error.stack, new RegExp(marker));
+            return true;
+        });
+    }
+});
