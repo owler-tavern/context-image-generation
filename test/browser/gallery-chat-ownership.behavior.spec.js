@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test';
+import { installHost, imageResponse } from './host-fixture.js';
+const png = imageResponse.responseContent.parts[0].inlineData.data;
+const chatKey = (avatar = 'fixture.png', group = null) => JSON.stringify(['test-chat', group, group ? null : avatar]);
+const item = (id, ownership) => ({ id, chatId:'test-chat', ...(ownership ? {chatKey:ownership} : {}), url:`/user/images/${id}.png`, prompt:'A saved scene' });
+const settings = { provider:'linkapi', model:'gemini-2.5-flash-image', provider_keys:{linkapi:'fixture-key'}, use_avatars:false, use_previous_image:true, previous_image_opt_in_version:1 };
+for (const scenario of [
+    {name:'legacy unscoped', gallery:[item('legacy')], expected:[]},
+    {name:'same filename under another character', gallery:[item('foreign',chatKey('other.png'))], expected:[]},
+    {name:'another group', gallery:[item('other-group',chatKey(null,'other-group'))], group:'active-group', expected:[]},
+    {name:'owned character image after foreign and legacy records', gallery:[item('foreign',chatKey('other.png')),item('legacy'),item('owned',chatKey())], expected:['owned']},
+    {name:'owned group image', gallery:[item('owned-group',chatKey(null,'active-group'))], group:'active-group', expected:['owned-group']},
+    {name:'explicit preference off', gallery:[item('owned',chatKey())], disabled:true, expected:[]},
+]) test(`previous-image ownership: ${scenario.name}`, async ({page,context}) => {
+    const reads=[];
+    const host=await installHost({page,context,initialSettings:{...settings,use_previous_image:!scenario.disabled,gallery:scenario.gallery}});
+    await page.route('**/user/images/*.png', route=>{reads.push(new URL(route.request().url()).pathname.split('/').at(-1).slice(0,-4));return route.fulfill({body:Buffer.from(png,'base64'),contentType:'image/png'});});
+    await host.load();
+    await page.evaluate(group=>{host.context.chat[0].mes='A quiet forest';if(group){host.context.groupId=group;host.context.groups=[{id:group,members:['fixture.png']}];}},scenario.group);
+    await page.locator('.cig_message_gen').click();
+    await expect(page.locator('.cig-run[data-state=completed]')).toHaveCount(1);
+    expect(host.providerCalls).toHaveLength(1);
+    expect(reads).toEqual(scenario.expected);
+    const payload=JSON.stringify(host.providerCalls[0].messages);
+    expect(payload.includes(png)).toBe(scenario.expected.length>0);
+    expect(host.unexpected).toEqual([]);expect(host.errors).toEqual([]);
+});
+
+test('late Gallery save retains admission ownership through a same-filename character switch and reload', async ({page,context}) => {
+    let release;
+    const host=await installHost({page,context,initialSettings:{...settings,gallery:[]},providerHandler:async route=>{await new Promise(resolve=>{release=resolve;});await route.fulfill({json:imageResponse});}});
+    await host.load();
+    await page.evaluate(()=>{void host.commands.find(c=>c.name==='proimagine').callback({},'A quiet forest');});
+    await expect.poll(()=>host.providerCalls.length).toBe(1);
+    await page.evaluate(async()=>{host.context.characters.push({avatar:'other.png',name:'Other'});host.context.characterId=1;await host.emit('chat_changed');});
+    release();
+    await expect.poll(()=>page.evaluate(()=>host.settings['context-image-generation'].gallery.length)).toBe(1);
+    await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('host-settings'))['context-image-generation'].gallery.length)).toBe(1);
+    expect(await page.evaluate(()=>host.settings['context-image-generation'].gallery[0].chatKey)).toBe(chatKey());
+    // Await the receipt read before replacing the document.
+    await expect(page.locator('#cig_pending_images')).toBeHidden();
+    await page.reload();
+    await expect(page.locator('#cig_settings')).toBeAttached();
+    expect(await page.evaluate(()=>host.settings['context-image-generation'].gallery[0].chatKey)).toBe(chatKey());
+    expect(host.providerCalls).toHaveLength(1);expect(host.unexpected).toEqual([]);expect(host.errors).toEqual([]);
+});

@@ -398,7 +398,7 @@ async function persistPendingToGallery(id) {
         pendingArtifacts.checkpoint(id, { filePath: path });
     }
     await addToGallery(artifact.imageData, metadata.prompt || '', metadata.target?.messageId ?? null, path, {
-        galleryId: id, mimeType: artifact.mimeType, chatId: metadata.chat?.chatId || null,
+        galleryId: id, mimeType: artifact.mimeType, chatId: metadata.chat?.chatId || null, chatKey: metadata.chat?.chatKey || null,
         ...(pendingGenerationRecords.has(id) ? { generationRecord: pendingGenerationRecords.get(id) } : {}),
         attachmentStatus: 'not-attached', reason: 'save-recovery',
     });
@@ -1539,7 +1539,7 @@ function captureGenerationSnapshot(prompt, sender = null, messageId = null, focu
     const currentChatId = String(getContext().chatId || '');
     const previousImageEnabled = settingsSnapshot.use_previous_image === true;
     const previousImageGallery = previousImageEnabled && Array.isArray(settingsSnapshot.gallery)
-        ? settingsSnapshot.gallery.filter(item => currentChatId && String(item?.chatId || '') === currentChatId) : [];
+        ? settingsSnapshot.gallery.filter(item => currentChatId && String(item?.chatId || '') === currentChatId && item?.chatKey === activeRunChatKey()) : [];
     const hostAppearanceContext = captureHostAppearanceContext();
     const hostReferenceState = captureHostReferenceState(hostAppearanceContext);
     const speakerId = getStableSpeakerIdentityId(sender, hostReferenceState.identities, hostAppearanceContext);
@@ -1616,7 +1616,7 @@ async function captureSceneGenerationRequest(request) {
     if (request.source === 'correction' && (!correction || correction.chatKey !== activeRunChatKey() || correction.destination !== request.destination || correctionLocks.has(request.originToken) === false)) throw new Error('Reopen the source image before adjusting it.');
     const originChatId = request.target?.chatId ?? origin.chatId;
     const recoveryChat = {
-        chatId: originChatId ?? null, groupId: origin.groupId || null,
+        chatId: originChatId ?? null, groupId: origin.groupId || null, chatKey: capturedChatKey,
         requestBody: origin.groupId ? { id: originChatId } : { avatar_url: origin.characters?.[origin.characterId]?.avatar, file_name: originChatId },
     };
     const replayOriginal = request.source==='retry' ? replayStore.get(request.originRunId) : null;
@@ -1653,7 +1653,7 @@ async function captureSceneGenerationRequest(request) {
             scene: { schema: 1, sourcePassage: scene, prompt: scene } };
     }
     privateReplayGuards.set(snapshot.settingsSnapshot,replayConfigurationState());
-    return Object.freeze({ ...snapshot,planInput,request,correction,trustedChatKey: correction ? (correction.contextualReferences ? correction.chatKey : null) : capturedChatKey,avatarEnabled: snapshot.avatarEnabled && (!correction || correction.contextualReferences),previousImageEnabled: !correction && snapshot.previousImageEnabled,recoveryChat: correction && request.destination === 'preview-gallery' ? {...recoveryChat,chatId:correction.chatId} : recoveryChat,replayOriginal,routeState:JSON.stringify(getSelectedModelRoute(extension_settings[extensionName])) });
+    return Object.freeze({ ...snapshot,planInput,request,correction,trustedChatKey: correction ? (correction.contextualReferences ? correction.chatKey : null) : capturedChatKey,avatarEnabled: snapshot.avatarEnabled && (!correction || correction.contextualReferences),previousImageEnabled: !correction && snapshot.previousImageEnabled,recoveryChat: correction && request.destination === 'preview-gallery' ? {...recoveryChat,chatId:correction.chatId,chatKey:correction.contextualReferences ? capturedChatKey : null} : recoveryChat,replayOriginal,routeState:JSON.stringify(getSelectedModelRoute(extension_settings[extensionName])) });
 }
 
 async function collectSceneGenerationReferences(snapshot, _request, context = {}) {
@@ -1936,6 +1936,8 @@ async function addToGallery(imageData, prompt, messageId = null, existingPath = 
         timestamp: Date.now(),
         messageId: messageId,
         ...(galleryChatId ? { chatId: galleryChatId } : {}),
+        // Ownership comes from admission, never the chat active when a late save finishes.
+        ...(galleryChatId && typeof sourceMetadata?.chatKey === 'string' && sourceMetadata.chatKey ? { chatKey: sourceMetadata.chatKey } : {}),
         ...(sourceMetadata?.mimeType ? { mimeType: sourceMetadata.mimeType } : {}),
         ...(sourceMetadata ? { sourceMetadata: { ...sourceMetadata, ...(sourceMetadata.generationRecord ? { generationRecord: { ...sourceMetadata.generationRecord, artifactId: galleryId, result: 'saved-to-gallery' } } : {}) } } : {}),
     };
