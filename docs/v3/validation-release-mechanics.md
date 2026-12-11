@@ -4,7 +4,7 @@ Verified 2026-12-10 against clean v3 commit `560afbfb63e38d28e0d2fc995c732b1ac24
 
 ## Scope and isolation
 
-The opt-in helper `test/helpers/v3-release-dry-run.mjs` created disposable HTTPS clones (a full comparison and a separate installer-shaped depth-one clone) only under the assigned artifact root's `v3-validation/release` directory. It refuses to reuse an existing clone, verifies output stays under that directory, and never pushes, rewrites history, edits the installed profile, or invokes a provider. No package script or production import invokes it. The original worktree's HEAD, every existing ref, and main were captured before and after and matched exactly. Remote heads and tags from `git ls-remote` also matched before and after.
+The opt-in helper `test/helpers/v3-release-dry-run.mjs` created disposable HTTPS clones (a full comparison and a separate installer-shaped depth-one clone) only under the configured release artifact root (default: `scratch/v3-validation/release`). It refuses to reuse an existing clone, verifies output stays under that directory, and never pushes, rewrites history, edits the installed profile, or invokes a provider. No package script or production import invokes it. The original worktree's HEAD, every existing ref, and main were captured before and after and matched exactly. Remote heads and tags from `git ls-remote` also matched before and after.
 
 The canonical full-clone/archive/merge evidence is **`release/verified/`**, containing `release-mechanics.json`, `archive-entries.txt`, `candidate-560afbf.zip`, and `full-remote-clone/`. JSON includes every Git command, working directory, exit code, duration, stdout/stderr, inventories, runtime dependency edges, refs, and tree hashes. `release/` retains the first successful mechanics run; `release/final/failure.json` retains an additional integrity check that exposed platform line-ending conversion, described below. These directories are disposable local evidence, not release branches or tags in the real repository.
 
@@ -102,16 +102,22 @@ The default full clone still contains twelve reachable documentation image blobs
 
 The candidate ZIP therefore remains documentation-asset-bearing, not asset-free. No assets were relocated, remote refs deleted, garbage collection used to obscure reachable history, or published history rewritten. Full-clone size/asset-history disposition remains a release decision for consumers of complete history. The measured installer-shaped depth-one v3 clone excludes the old PNG objects; it still includes current JPEG documentation assets. Manifest 3.0.0/release naming, native-host installation/rollback, live quality/paid route acceptance, and an approved real publication/main operation remain outside this dry run. The local mechanics passing does not close those gates.
 
-To repeat, pass a **new** directory under the assigned release artifact root (existing clones are refused):
+Run from a development checkout, never the installed profile. The portable default output root is the ignored `scratch/v3-validation/release` directory. Set `CIG_RELEASE_ROOT` to choose another root; all output directories must stay within it. Existing clones are refused. Run the full comparison first to create `verified/release-mechanics.json`:
 
 ```powershell
-node test/helpers/v3-release-dry-run.mjs C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/release/repeat-1
+node test/helpers/v3-release-dry-run.mjs
 ```
 
-Repeat only the installer-shaped clone in a new artifact directory (the existing `installer-match` clone is intentionally preserved):
+Then run the installer-shaped clone, which reads the full comparison from the same root:
 
 ```powershell
-node test/helpers/v3-release-dry-run.mjs C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/release/installer-repeat-1 --installer-match-only
+node test/helpers/v3-release-dry-run.mjs --installer-match-only
 ```
 
 The helper passed end-to-end in the canonical `verified` full/archive/merge run and separately in the `installer-match` depth-one mode. Its syntax check and whitespace checks for both new assigned files passed. No commits or pushes were performed in the original repository.
+
+For repeat runs, use a new `CIG_RELEASE_ROOT` for both commands, or pass a new child output path and retain the existing `verified` comparison. The helper remains pinned to the reviewed commits; it deliberately fails if the remote branch tips change. This path cleanup does not authorize release tags or main promotion.
+
+## PR #31 portability cleanup
+
+Removed machine-specific usernames and artifact roots from the public reports and helper. Both modes passed again using the relative defaults: full comparison retained exact tree `c5f29fb77b5a69bd10e861a7535c9c2286cfb18e`, and installer-shaped clone retained one commit with zero old PNG objects. An output path outside the configured root was rejected before writing. The original measurements above remain historical observations, rather than being silently overwritten by repeat-run pack-size variation. No production code or remote refs changed during these checks.

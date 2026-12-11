@@ -10,7 +10,7 @@ Result: **6 passing diagnostic/behavior scenarios**, light and dark simulated ho
 
 Behavior assertions verify actual tab selection/Home navigation, dialog accessible names, named scene/correction inputs, 16 forward/backward Tab steps contained within every open dialog, horizontal viewport/internal modal bounds, Escape dismissal, focus restoration to the Gallery preview and Clear Gallery button, and safe default Cancel focus. Every scenario verifies zero provider calls, unexpected network requests and browser errors. All 48 captured surfaces had document scroll width within viewport width.
 
-Artifacts: `C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/accessibility/`. Files use `{light|dark}-{320|390|1280}-{surface}.{json|png}`; six `*-summary.json` files contain rule IDs, impact, selectors and layout. Screenshot spot review included light/mobile Preferences, dark/mobile scene editor and light/desktop correction.
+Reproduction artifacts default to the ignored `scratch/v3-validation/accessibility/` directory; override with `CIG_ACCESSIBILITY_DIR`. Original campaign artifacts are retained locally outside the repository and are not published. Files use `{light|dark}-{320|390|1280}-{surface}.{json|png}`; six `*-summary.json` files contain rule IDs, impact, selectors and layout. Screenshot spot review included light/mobile Preferences, dark/mobile scene editor and light/desktop correction.
 
 ## Accessibility result: manual review remains required
 

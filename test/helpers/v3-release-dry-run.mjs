@@ -11,9 +11,13 @@ const baseline='560afbfb63e38d28e0d2fc995c732b1ac24dea05';
 const main='23d82eca5b175c19efc013ab1ccae6153701a50e';
 const remote='https://github.com/owler-tavern/context-image-generation.git';
 const root=process.cwd();
-const artifact=path.resolve(process.argv[2] || 'C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/release');
-const allowedArtifact=path.resolve('C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/release');
-assert.ok(artifact===allowedArtifact || artifact.startsWith(allowedArtifact+path.sep),'Clone and evidence must stay under assigned release artifact root');
+// Paths are relative to the invoking checkout unless an output root is supplied.
+const allowedArtifact=path.resolve(process.env.CIG_RELEASE_ROOT || 'scratch/v3-validation/release');
+const installerOnly=process.argv.includes('--installer-match-only');
+const outputArgument=process.argv.slice(2).find(argument=>!argument.startsWith('--'));
+const artifact=path.resolve(outputArgument || path.join(allowedArtifact,installerOnly?'installer-match':'verified'));
+const relativeArtifact=path.relative(allowedArtifact,artifact);
+assert.ok(!path.isAbsolute(relativeArtifact) && relativeArtifact!=='..' && !relativeArtifact.startsWith('..'+path.sep),'Clone and evidence must stay under CIG_RELEASE_ROOT (default: scratch/v3-validation/release)');
 const clone=path.join(artifact,'full-remote-clone');
 const commands=[];
 function git(args,cwd=root){

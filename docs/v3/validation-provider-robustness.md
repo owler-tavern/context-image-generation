@@ -25,7 +25,7 @@ Run: `node --test test/v3-provider-fuzz-responses.test.mjs` on Node v24.14.0. Re
 
 Host generation errors echo arbitrary response message text. A successful HTTP response `{ "error": { "message": "PRIVATE_PROVIDER_BODY_V3_781e" } }` produces that exact Error.message in `requestSillyTavern`; HTTP 500 does too. The shared host path affects makersuite, OpenRouter, LinkAPI Gemini proxy and Custom Gemini proxy. The failing no-echo probe runs all eight combinations (four routes by two statuses): 0 passing, 8 failing, exit 1.
 
-Scratch reproduction (outside repository): `C:/Users/sarat/.codex/visualizations/2026/12/08/01a256ad-2fcd-7d42-97b3-af0e60b0d105/v3-validation/provider-host-echo.probe.mjs`. Run with `node --test` against that file. It calls the production adapter and uses a mocked Response.json error body. No production fix is included; evaluate host-error text policy in a separate change. The passing privacy assertions must not be read as a universal no-echo guarantee.
+Portable reproduction: `node --test test/probes/v3-provider-host-echo.probe.mjs`. This intentionally failing probe is excluded from the default test globs. It calls the production adapter and uses a mocked Response.json error body. No production fix is included; evaluate host-error text policy in a separate change. The passing privacy assertions must not be read as a universal no-echo guarantee.
 
 ## Limits
 
