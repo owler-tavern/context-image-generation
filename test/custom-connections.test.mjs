@@ -353,3 +353,18 @@ test('new unsaved connection ids do not fall back to an existing saved connectio
     assert.equal(selectCustomConnection(store, 'connection:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), undefined);
     assert.deepEqual(selectCustomConnection(store, ''), store.connections[saved.id]);
 });
+
+
+test('credential origin comparison covers catalog and both generation roots', async () => {
+    const { validateCustomConnection, customConnectionAddsOrigin } = await import('../lib/providers/custom-connections.js');
+    const raw = { schema: 1, id: 'connection:123e4567-e89b-42d3-a456-426614174099', label: 'Fixture', protocol: 'openai-images', baseUrl: 'https://EXAMPLE.com:443', modelsPath: '/v1/models', generationPath: '/v1/images', catalogAuth: 'none', credentialRef: 'custom:123e4567-e89b-42d3-a456-426614174099', enabled: true };
+    const valid = value => { const result = validateCustomConnection(value); assert.equal(result.valid, true); return result.connection; };
+    const old = valid(raw);
+    assert.equal(customConnectionAddsOrigin(old, valid({ ...raw, baseUrl: 'https://example.com/', modelsPath: '/other', label: 'Renamed' })), false);
+    const { generationPath, ...geminiRaw } = raw;
+    assert.equal(customConnectionAddsOrigin(old, valid({ ...geminiRaw, protocol: 'gemini-compatible' })), false);
+    const dual = valid({ ...raw, generationMethods: { 'openai-images': { baseUrl: 'https://example.com', generationPath: '/v1/images' }, 'gemini-compatible': { baseUrl: 'https://other.example' } } });
+    assert.equal(customConnectionAddsOrigin(old, dual), true);
+    assert.equal(customConnectionAddsOrigin(dual, old), false);
+    assert.equal(customConnectionAddsOrigin(dual, valid({ ...raw, baseUrl: 'https://third.example', generationMethods: dual.generationMethods })), true);
+});

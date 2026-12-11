@@ -72,3 +72,6 @@ For a manual installation without Git metadata, download this branch's **Code â†
 See [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md) for architecture and bounds. Run `npm test` and `npm run test:browser`; the browser harness intercepts provider traffic and does not spend provider credits. The full original engineering/security audit is preserved in [REVIEW_AND_PLAN.md](docs/REVIEW_AND_PLAN.md).
 
 Catalog discovery only lists model IDs; it does not verify the selected route or image generation. Live generation verification is separate.
+
+
+Custom connection keys are cleared when a saved edit adds a server origin for the catalog or a generation method. Enter and save a key again to use the new origins; changing paths or labels, or removing an origin, keeps the key. This also applies when catalog authentication is disabled because the key may be used for generation. Direct provider requests omit browser cookies and referrer information.
