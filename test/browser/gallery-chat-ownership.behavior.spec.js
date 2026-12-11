@@ -18,8 +18,13 @@ for (const scenario of [
     await page.route('**/user/images/*.png', route=>{reads.push(new URL(route.request().url()).pathname.split('/').at(-1).slice(0,-4));return route.fulfill({body:Buffer.from(png,'base64'),contentType:'image/png'});});
     await host.load();
     await page.evaluate(({group,unknown})=>{host.context.chat[0].mes='A quiet forest';if(unknown){host.context.characterId=null;host.context.characters=[];}if(group){host.context.groupId=group;host.context.groups=[{id:group,members:['fixture.png']}];}},{group:scenario.group,unknown:scenario.unknown});
-    await page.locator('.cig_message_gen').click();
-    await expect(page.locator('.cig-run[data-state=completed]')).toHaveCount(1);
+    if(scenario.unknown){
+        await page.evaluate(()=>host.commands.find(c=>c.name==='proimagine').callback({},'A quiet forest'));
+        await expect(page.locator('.cig-run-title')).toContainText('Saved to gallery');
+    }else{
+        await page.locator('.cig_message_gen').click();
+        await expect(page.locator('.cig-run[data-state=completed]')).toHaveCount(1);
+    }
     expect(host.providerCalls).toHaveLength(1);
     expect(reads).toEqual(scenario.expected);
     const payload=JSON.stringify(host.providerCalls[0].messages);

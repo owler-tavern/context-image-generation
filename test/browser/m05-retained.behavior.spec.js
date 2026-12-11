@@ -156,7 +156,7 @@ test('Setup model search filters choices while preserving the selected model', a
 for (const enabled of [false, true]) {
   test(`previous-image reference is ${enabled ? 'included only when enabled' : 'omitted when disabled'}`, async ({ page, context }) => {
     const previous = JPEG_BASE64;
-    const host = await installHost({ page, context, initialSettings:{ use_avatars:false, use_previous_image:enabled, previous_image_opt_in_version:1, gallery:[{ id:'prior', chatId:'test-chat', timestamp:Date.now(), prompt:'past', imageData:previous, mimeType:'image/jpeg' }] } });
+    const host = await installHost({ page, context, initialSettings:{ use_avatars:false, use_previous_image:enabled, previous_image_opt_in_version:1, gallery:[{ id:'prior', chatId:'test-chat', chatKey:JSON.stringify(['test-chat',null,'fixture.png']), timestamp:Date.now(), prompt:'past', imageData:previous, mimeType:'image/jpeg' }] } });
     await host.load();
     await page.evaluate(() => { host.context.chat[0] = { mes:'The present scene', is_user:false, name:'Character' }; });
     await page.locator('.cig_message_gen').click();

@@ -64,7 +64,7 @@ test('cancelling a pending character avatar read prevents provider dispatch', as
 });
 
 test('previous image reference preserves validated JPEG MIME', async ({ page, context }) => {
-  const host = await installHost({ page, context, initialSettings:settings({ use_previous_image:true, previous_image_opt_in_version:1, gallery:[item('previous', { imageData:jpeg, mimeType:'image/png' })] }) });
+  const host = await installHost({ page, context, initialSettings:settings({ use_previous_image:true, previous_image_opt_in_version:1, gallery:[item('previous', { chatKey:JSON.stringify(['test-chat',null,'fixture.png']), imageData:jpeg, mimeType:'image/png' })] }) });
   await host.load(); await message(page); await page.locator('.cig_message_gen').click();
   await expect.poll(() => host.providerCalls.length).toBe(1);
   await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);
