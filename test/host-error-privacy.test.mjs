@@ -60,3 +60,16 @@ test('host callback errors discard private text and retain classification', asyn
         });
     }
 });
+
+test('host callback network errors retain a safe network classification', async () => {
+    await assert.rejects(DEFAULT_TRANSPORTS['host-chat-image'].generate({
+        plan: { resolved: { providerId: 'makersuite', modelId: 'gemini-2.5-flash-image' }, options: {} },
+        connection: {}, signal: new AbortController().signal,
+        transportContext: { requestSillyTavernImage: async () => { throw new TypeError(`Failed to fetch: ${marker}`); } },
+    }), error => {
+        assert.equal(error.category, 'network');
+        assert.equal(attachNormalizedProviderError(error).category, 'network');
+        assert.doesNotMatch(JSON.stringify(error, Object.getOwnPropertyNames(error)) + error.stack, new RegExp(marker));
+        return true;
+    });
+});
