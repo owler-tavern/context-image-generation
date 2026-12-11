@@ -137,6 +137,6 @@ test('preserves only recognized provider codes during repeated normalization', (
     const second = attachNormalizedProviderError(first, context);
     assert.equal(second.category, 'provider_response');
     assert.equal(second.code, 'HOST_GENERATION_ERROR');
-    assert.match(second.userMessage, /Gateway failure/);
+    assert.equal(second.userMessage, 'Image generation failed. Try again or check provider settings.');
     assert.equal(attachNormalizedProviderError(Object.assign(new Error('failure'), { code: 'secret-code' }), context).code, undefined);
 });

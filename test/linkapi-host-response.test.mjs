@@ -8,14 +8,14 @@ const plan = createGenerationPlan({id:'host-response',invocation:'wand',resolved
 async function run(body) {
  return dispatchProviderRoute({plan,signal:new AbortController().signal,connection:{id:'linkapi:default',providerId:'linkapi',enabled:true},transportContext:{apiKey:'fixture',fetchImpl:async()=>new Response(JSON.stringify(body),{status:200})}});
 }
-test('HTTP 200 host errors retain the actual blocked reason and LinkAPI attribution',async()=>{
+test('HTTP 200 host errors retain the blocked category and LinkAPI attribution',async()=>{
  await assert.rejects(run({error:{message:'MakerSuite API returned no candidate. Prompt was blocked due to SAFETY'}}),e=>{
-  assert.equal(e.providerId,'linkapi');assert.equal(e.modelId,modelId);assert.equal(e.category,'content_policy');assert.match(e.technicalMessage,/no candidate/);return true;
+  assert.equal(e.providerId,'linkapi');assert.equal(e.modelId,modelId);assert.equal(e.category,'content_policy');assert.doesNotMatch(JSON.stringify(e) + e.stack,/no candidate|SAFETY/);return true;
  });
 });
 test('unknown HTTP 200 host errors remain provider errors instead of claiming completion',async()=>{
  await assert.rejects(run({error:{message:'MakerSuite Candidate text empty'}}),e=>{
-  assert.equal(e.providerId,'linkapi');assert.equal(e.category,'provider_response');assert.match(e.userMessage,/Candidate text empty/);assert.doesNotMatch(e.userMessage,/completed|unknown completed/);return true;
+  assert.equal(e.providerId,'linkapi');assert.equal(e.category,'provider_response');assert.equal(e.userMessage,'Image generation failed. Try again or check provider settings.');assert.doesNotMatch(JSON.stringify(e) + e.stack,/Candidate text empty/);assert.doesNotMatch(e.userMessage,/completed|unknown completed/);return true;
  });
 });
 test('genuine text-only responses keep LinkAPI and model context without exposing generated text',async()=>{
@@ -36,7 +36,8 @@ test('host error details redact credentials before display and stay attributed a
         assert.equal(normalized.providerId, 'linkapi');
         assert.equal(normalized.modelId, modelId);
         assert.doesNotMatch(normalized.userMessage, /fixture-credential-value/);
-        assert.match(normalized.userMessage, /redacted/);
+        assert.equal(normalized.category, 'authentication');
+        assert.equal(normalized.userMessage, 'LinkAPI rejected the API key. Check it in extension settings.');
         return true;
     });
 });
