@@ -118,13 +118,13 @@ for (const optedIn of [true, false]) {
 
         await page.locator('.mes .cig-run').getByRole('button', { name: 'Details', exact: true }).click();
         await details(page, 'edit-scene').click();
-        await details(page, 'scene-draft').fill('A wooden sign painted &lt;EXIT&gt; beside a door.');
+        await details(page, 'scene-draft').fill('A wooden sign painted <EXIT> beside &lt;ENTRANCE&gt;.');
         await details(page, 'generate-scene').click();
         await expect.poll(() => page.evaluate(() => host.context.chat[0].extra.media.length)).toBe(2);
 
         expect(host.providerCalls).toHaveLength(1);
         const payload = JSON.stringify(host.providerCalls[0]);
-        const scene = 'A wooden sign painted <EXIT> beside a door.';
+        const scene = 'A wooden sign painted <EXIT> beside &lt;ENTRANCE&gt;.';
         expect(payload).toContain(scene);
         expect(payload).not.toContain('Original scene');
         expect(payload.includes(`data:image/png;base64,${png}`)).toBe(optedIn);
@@ -132,6 +132,17 @@ for (const optedIn of [true, false]) {
         expect(original.scene).toBe('Original scene');
         expect(edited.scene).toBe(scene);
         expect(edited.references.used.map(ref => ref.role)).toEqual(optedIn ? ['legacy-previous'] : []);
+        await expect(page.locator('.mes .cig-run')).toHaveAttribute('data-state', 'completed');
+        await page.locator('.mes .cig-run').getByRole('button', { name: 'Details', exact: true }).click();
+        await details(page, 'edit-scene').click();
+        await expect(details(page, 'scene-draft')).toHaveValue(scene);
+        await details(page, 'generate-scene').click();
+        await expect.poll(() => page.evaluate(() => host.context.chat[0].extra.media.length)).toBe(3);
+        await expect(page.locator('.mes .cig-run')).toHaveAttribute('data-state', 'completed');
+        expect(host.providerCalls).toHaveLength(2);
+        expect(JSON.stringify(host.providerCalls[1])).toContain(scene);
+        expect(await page.evaluate(() => host.context.chat[0].extra.media[2].cig_generation_record.scene)).toBe(scene);
+
         expect(host.errors).toEqual([]);
         expect(host.unexpected).toEqual([]);
     });

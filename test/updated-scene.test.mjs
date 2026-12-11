@@ -22,3 +22,10 @@ test('correction entry preserves scene replacement mode through the real kernel 
  assert.equal(await adapter.generate({destination:'preview-gallery',originToken:{},prompt:'New scene',replaceScene:true,useSource:false}),'saved');
  assert.equal(request.replaceScene,true);assert.equal(request.prompt,'New scene');assert.equal(request.useSource,false);
 });
+
+for (const scene of ['A sign says <EXIT>.', 'A sign says &lt;EXIT&gt;.']) {
+ test('updated scene preserves literal text across repeated edits: '+scene,()=>{
+  assert.equal(buildUpdatedScenePrompt('  '+scene+'\r\nNext line.  '),scene+'\nNext line.');
+  assert.equal(buildUpdatedScenePrompt(buildUpdatedScenePrompt(scene)),scene);
+ });
+}
