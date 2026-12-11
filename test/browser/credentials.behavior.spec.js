@@ -61,14 +61,14 @@ test('LinkAPI generation sends only captured selected credential and does not ex
 });
 
 
-test('provider error renders hostile text literally and redacts the active key', async ({ page, context }) => {
+test('provider error discards hostile body text and the active key', async ({ page, context }) => {
   const hostile = `<img src=x onerror="window.attacked=1"> ${selected}`;
   const host = await installHost({ page, context, initialSettings, providerHandler: route => route.fulfill({ json: { error: { message: hostile } } }) });
   await host.load(); await prepare(page);
   await page.locator('.cig_message_gen').click();
   const toast = page.locator('.toast-error .toast-message');
-  await expect(toast).toContainText('[redacted credential]');
-  await expect(toast).toContainText('<img');
+  await expect(toast).toBeVisible();
+  await expect(toast).not.toContainText('<img');
   await expect(toast).not.toContainText(selected);
   await expect(toast.locator('img')).toHaveCount(0);
   await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);

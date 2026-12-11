@@ -126,6 +126,7 @@ test('unsupported source references remain text-only when a recorded scene exist
   await page.route('https://api.openai.com/v1/images/generations', route => { requests.push(route.request().postDataJSON()); return route.fulfill({headers:{'access-control-allow-origin':'*'},json:{data:[{b64_json:png}]}}); });
   const host=await setup(page,context,{initialSettings:{provider:'openai',model:'gpt-image-2',provider_keys:{openai:'fixture-key'}}});
   await expect(field(page,'source')).toBeDisabled(); await submit(page); await expect.poll(() => requests.length).toBe(1);
+  await expect(page.locator('.cig-run-title')).toContainText('Saved to gallery');
   expect(JSON.stringify(requests[0])).not.toContain('data:image/'); expect(host.unexpected).toEqual([]);
 });
 

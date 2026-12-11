@@ -1,9 +1,10 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationPlan } from '../lib/generation-plan.js';
 import { createTransportRegistry, dispatchProviderRoute } from '../lib/providers/dispatch.js';
 
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 
 function plan(overrides = {}) {
     return createGenerationPlan({

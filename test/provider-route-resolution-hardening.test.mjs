@@ -1,9 +1,10 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationPlan } from '../lib/generation-plan.js';
 import { dispatchProviderRoute } from '../lib/providers/dispatch.js';
 
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 const VERIFIED_NANOGPT_ROUTE = {
     state: 'verified', source: 'official-docs', observedAt: '2026-08-31T00:00:00.000Z',
     protocol: 'openai-images', requestShapeRevision: 'openai-images-v1',

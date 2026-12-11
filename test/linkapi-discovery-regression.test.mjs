@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { discoverProviderModels } from '../lib/providers/model-discovery.js';
@@ -40,7 +41,7 @@ test('LinkAPI fetch retains catalog IDs beyond the four built-in suggestions thr
         signal: new AbortController().signal,
         transportContext: { apiKey: 'fixture', requestOpenAiImages: async () => {
             dispatched = true;
-            return { imageData: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB', mimeType: 'image/png' };
+            return { imageData: PNG_BASE64, mimeType: 'image/png' };
         } },
     });
     assert.equal(dispatched, true);

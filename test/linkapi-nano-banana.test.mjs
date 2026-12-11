@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getModelDefinition, getProviderDefinition, resolveTransport } from '../lib/providers/registry.js';
@@ -14,7 +15,7 @@ import { readProviderResponseBytes } from '../lib/providers/http-response.js';
 const MODEL = 'gemini-nano-banana-2.1';
 const TRANSPORT = 'linkapi-gemini-native';
 const ENDPOINT = 'https://linkapi.ai/v1beta/models/gemini-nano-banana-2.1:generateContent';
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 const connection = { id: 'linkapi:default', providerId: 'linkapi', kind: 'browser-api-key', enabled: true };
 const imageResponse = () => ({ candidates: [{ content: { parts: [{ text: 'Here is your scene.' }, { inlineData: { mimeType: 'image/png', data: PNG } }] } }] });
 
@@ -176,7 +177,7 @@ for (const [status, message, category] of [[401, 'Invalid key', 'authentication'
 test('HTTP-200 error envelopes use a fixed provider message without exposing the response', async () => {
     await assert.rejects(dispatch(async () => Response.json({ error: { message: 'Upstream route failed: fixture-key' } })), error => {
         assert.equal(error.category, 'provider_response');
-        assert.match(error.userMessage, /provider reported a generation error/);
+        assert.equal(error.userMessage, 'Image generation failed. Try again or check provider settings.');
         assert.doesNotMatch(error.userMessage, /Upstream route failed/);
         assert.doesNotMatch(error.message + error.userMessage, /fixture-key/);
         return true;

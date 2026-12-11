@@ -1,9 +1,10 @@
+import { JPEG_BASE64, PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { decodeGenerationArtifact } from '../lib/providers/artifact-decoder.js';
 import { downloadImageData } from '../lib/providers/safe-image-download.js';
 
-const png = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const png = Buffer.from(PNG_BASE64, 'base64');
 const image = () => new Response(png, { headers: { 'content-type': 'image/png' } });
 
 test('returned private URLs are rejected before any fetch and without leaking signed URLs', async () => {
@@ -54,7 +55,7 @@ test('hidden or already-followed redirects fail closed', async () => {
 });
 
 test('download MIME is canonical and supported signatures are checked before returning bytes', async () => {
-    const jpeg = new Response(Uint8Array.from([255, 216, 255]), { headers: { 'content-type': 'image/jpg' } });
+    const jpeg = new Response(Buffer.from(JPEG_BASE64, 'base64'), { headers: { 'content-type': 'image/jpg' } });
     assert.equal((await downloadImageData('https://cdn.example.com/a', { fetchImpl: async () => jpeg })).mimeType, 'image/jpeg');
     for (const [body, mime] of [[png, 'image/svg+xml'], [Uint8Array.from([1, 2, 3]), 'image/png']]) {
         await assert.rejects(downloadImageData('https://cdn.example.com/a', { fetchImpl: async () => new Response(body, { headers: { 'content-type': mime } }) }), /MIME|magic/i);
@@ -116,7 +117,7 @@ test('artifact boundary clamps downloader bytes and cannot override its active s
 
 
 test('download detects raster bytes with missing, generic, or mismatched supported MIME', async () => {
-    const jpeg = Uint8Array.from([255, 216, 255]);
+    const jpeg = Buffer.from(JPEG_BASE64, 'base64');
     for (const headers of [{}, { 'content-type': 'application/octet-stream' }, { 'content-type': 'image/png' }]) {
         const result = await downloadImageData('https://cdn.example.com/a', {
             fetchImpl: async () => new Response(jpeg, { headers }),

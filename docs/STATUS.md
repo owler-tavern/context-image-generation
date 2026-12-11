@@ -2,6 +2,16 @@
 
 Updated 2026-12-10. Target branch: `v3`. No v3 release, main merge or installed runtime change.
 
+## Privacy and post-validation fix candidate
+
+The credential-origin fix is isolated in PR #32 into `v3`: adding a Custom catalog/generation origin with a blank key field clears the saved key before automatic discovery; same-origin edits retain it. Direct provider requests omit browser cookies and referrer information. Host proxy authentication is preserved.
+
+This follow-up candidate adds captured character/group ownership to new Gallery records and automatic previous-image selection, and addresses review issues #25–#30: stale Details association, status focus loss, provider error-body propagation, omitted eligible previous-image preferences, repeated scene parsing and structurally incomplete images. Legacy Gallery records remain viewable but are not automatically reused without verified ownership. The immediate slash preview and late-save paths retain captured ownership. See [post-validation fixes](v3/post-validation-fixes.md).
+
+Repository secret scanning/push protection are enabled. Main requires PR/checks, including administrators, and blocks force pushes/deletion. New local commits use a noreply identity. PR #31's requested squash merge is pending the maintainer's verified GitHub noreply author address; GitHub rejected the standard address, so there is no personal-email fallback. The fix branches contain only new fixes atop current v3 and do not include the old path-bearing validation commits. No public history is rewritten.
+
+These are candidate PR changes, not a 3.0.0 release. Native provider/device/theme/screen-reader acceptance, real scrubbed historical settings exports, remaining boundary decisions and final release metadata are still open. No paid calls, installed-profile edits or main code changes occurred. Deferred P3 publication/documentation work is not included.
+
 ## Objective
 
 Configure once, then illustrate a message or selected passage with one click. Five built-ins plus Custom API, global character/persona avatars and Gallery; no appearance/story/cinematic tools. All six approved UI concepts remain in release scope.

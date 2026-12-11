@@ -1,8 +1,9 @@
+import { JPEG_BASE64 } from '../fixtures/raster-images.mjs';
 import { test, expect } from '@playwright/test';
 import { installHost, imageResponse } from './host-fixture.js';
 
 const png = imageResponse.responseContent.parts[0].inlineData.data;
-const jpeg = '/9j/2Q==';
+const jpeg = JPEG_BASE64;
 const settings = extra => ({ extra_story_tools: { schema:1, enabled:true, gallery:true }, ...extra });
 const item = (id, value) => ({ id, prompt:id, timestamp:Date.now(), chatId:'test-chat', ...value });
 async function gallery(page) { await page.locator('#cig_settings_tab_images_cast').click(); }
@@ -63,7 +64,7 @@ test('cancelling a pending character avatar read prevents provider dispatch', as
 });
 
 test('previous image reference preserves validated JPEG MIME', async ({ page, context }) => {
-  const host = await installHost({ page, context, initialSettings:settings({ use_previous_image:true, previous_image_opt_in_version:1, gallery:[item('previous', { imageData:jpeg, mimeType:'image/png' })] }) });
+  const host = await installHost({ page, context, initialSettings:settings({ use_previous_image:true, previous_image_opt_in_version:1, gallery:[item('previous', { chatKey:JSON.stringify(['test-chat',null,'fixture.png']), imageData:jpeg, mimeType:'image/png' })] }) });
   await host.load(); await message(page); await page.locator('.cig_message_gen').click();
   await expect.poll(() => host.providerCalls.length).toBe(1);
   await expect(page.locator('.cig_message_gen')).not.toHaveClass(/cig_busy/);

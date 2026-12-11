@@ -1,3 +1,4 @@
+import { JPEG_BASE64, WEBP_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dispatchProviderRoute } from '../lib/providers/dispatch.js';
@@ -25,8 +26,8 @@ async function run(bytes, mimeType, additional = {}) {
 }
 
 test('native Gemini dispatch detects raster data with missing, generic and mismatched labels', async () => {
-    const webp = Buffer.from('RIFF0000WEBP');
-    const jpeg = Uint8Array.from([255, 216, 255]);
+    const webp = Buffer.from(WEBP_BASE64, 'base64');
+    const jpeg = Buffer.from(JPEG_BASE64, 'base64');
     assert.equal((await run(webp)).mimeType, 'image/webp');
     assert.equal((await run(webp, 'application/octet-stream')).mimeType, 'image/webp');
     assert.equal((await run(jpeg, 'image/png')).mimeType, 'image/jpeg');

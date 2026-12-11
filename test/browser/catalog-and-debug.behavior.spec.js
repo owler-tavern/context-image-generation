@@ -29,7 +29,7 @@ test('diagnostic logging is off by default, safe when enabled, and survives relo
   await page.locator('#cig_debug_logging').check();
   await failGeneration(page, host, 2);
   await expect.poll(() => logs.length).toBe(1);
-  expect(logs[0]).toEqual(['[Context Image Generation]', { event: 'generation-failed', category: 'authentication' }]);
+  expect(logs[0]).toEqual(['[Context Image Generation]', { event: 'generation-failed', category: 'authentication', status: 200 }]);
   await failGeneration(page, host, 3);
   await expect.poll(() => logs.filter(args => args[0] === '[Context Image Generation]').length).toBe(2);
   const extensionLogs = logs.filter(args => args[0] === '[Context Image Generation]');

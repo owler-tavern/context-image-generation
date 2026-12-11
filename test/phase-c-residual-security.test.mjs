@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationPlan } from '../lib/generation-plan.js';
@@ -18,8 +19,7 @@ const plan = (transportId = 'openai-images') => createGenerationPlan({
 
 test('OpenAI callback artifacts pass through the shared decoder', async () => {
     const transports = createTransportRegistry();
-    const fakePng = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]);
-    transports.register({ id: 'openai-images', generate: async () => ({ imageData: Buffer.from(fakePng).toString('base64'), mimeType: 'image/png' }) });
+    transports.register({ id: 'openai-images', generate: async () => ({ imageData: PNG_BASE64, mimeType: 'image/png' }) });
     const result = await dispatchProviderRoute({ plan: plan(), connection: { id: 'fixture:default', providerId: 'fixture', kind: 'browser-api-key' }, signal: new AbortController().signal, transportContext: { transports } });
     assert.equal(result.mimeType, 'image/png');
 });

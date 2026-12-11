@@ -137,6 +137,17 @@ test('preserves only recognized provider codes during repeated normalization', (
     const second = attachNormalizedProviderError(first, context);
     assert.equal(second.category, 'provider_response');
     assert.equal(second.code, 'HOST_GENERATION_ERROR');
-    assert.match(second.userMessage, /Gateway failure/);
+    assert.equal(second.userMessage, 'Image generation failed. Try again or check provider settings.');
     assert.equal(attachNormalizedProviderError(Object.assign(new Error('failure'), { code: 'secret-code' }), context).code, undefined);
+});
+
+test('received invalid rasters stay provider failures through repeated normalization', () => {
+    const input = Object.assign(new TypeError('Truncated or invalid raster image.'), { code: 'INVALID_RASTER_ARTIFACT' });
+    const first = attachNormalizedProviderError(input, context);
+    const second = attachNormalizedProviderError(first, context);
+    assert.equal(first.category, 'provider_response');
+    assert.equal(second.category, 'provider_response');
+    assert.equal(second.code, 'INVALID_RASTER_ARTIFACT');
+    assert.match(second.userMessage, /returned an invalid image/);
+    assert.doesNotMatch(second.userMessage, /Could not reach|connection/);
 });
