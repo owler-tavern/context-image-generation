@@ -44,3 +44,23 @@ test('late Gallery save retains admission ownership through a same-filename char
     expect(await page.evaluate(()=>host.settings['context-image-generation'].gallery[0].chatKey)).toBe(chatKey());
     expect(host.providerCalls).toHaveLength(1);expect(host.unexpected).toEqual([]);expect(host.errors).toEqual([]);
 });
+
+for (const owned of [true, false]) test(`reloaded Gallery scene edit ${owned ? 'uses verified' : 'excludes legacy'} contextual references`, async ({page,context}) => {
+    const entry = {id:'scene-source',chatId:'test-chat',...(owned ? {chatKey:chatKey()} : {}),imageData:png,mimeType:'image/png',prompt:'Original scene',sourceMetadata:{generationRecord:{schema:1,artifactId:'scene-source',scene:'Original scene'}}};
+    const host=await installHost({page,context,initialSettings:{...settings,gallery:[entry]}});
+    await host.load();
+    await page.reload();
+    await expect(page.locator('#cig_settings')).toBeAttached();
+    await page.locator('[data-cig-tab=images-cast]').click();
+    await page.locator('.cig_gallery_preview').first().click();
+    await page.locator('[data-viewer=details]').click();
+    await page.locator('[data-details=edit-scene]').click();
+    await page.locator('[data-details=scene-draft]').fill('A different forest');
+    await page.locator('[data-details=generate-scene]').click();
+    await expect(page.locator('.cig-run-title')).toContainText('Saved to gallery');
+    expect(host.providerCalls).toHaveLength(1);
+    expect(JSON.stringify(host.providerCalls[0].messages).includes(png)).toBe(owned);
+    const saved=await page.evaluate(()=>host.settings['context-image-generation'].gallery[0]);
+    expect(saved.chatKey || null).toBe(owned ? chatKey() : null);
+    expect(host.unexpected).toEqual([]);expect(host.errors).toEqual([]);
+});

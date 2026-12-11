@@ -2824,7 +2824,7 @@ function openRunDetails(runId) {
 function viewerArtifactItem(data) {
     const originToken = Object.freeze({});
     const scene = typeof data.scene === 'string' ? data.scene : '';
-    correctionOrigins.set(originToken, Object.freeze({ ...data, scene, chatKey: activeRunChatKey(), contextualReferences: data.destination === 'message' || artifactChatContexts.get(data.artifactId) === activeRunChatKey() || Boolean(typeof data.source === 'string' && (getContext().chat || []).some(message => message?.extra?.media?.some(media => isCigOwnedMedia(media) && media.url === data.source))) }));
+    correctionOrigins.set(originToken, Object.freeze({ ...data, scene, chatKey: activeRunChatKey(), contextualReferences: data.destination === 'message' || data.ownershipChatKey === activeRunChatKey() || artifactChatContexts.get(data.artifactId) === activeRunChatKey() || Boolean(typeof data.source === 'string' && (getContext().chat || []).some(message => message?.extra?.media?.some(media => isCigOwnedMedia(media) && media.url === data.source))) }));
     return { source: data.source, prompt: projectRequestDetails({schema:1,scene:scene || data.displayPrompt || ''},{activeSecrets:detailsSecrets()}).scene, originToken };
 }
 
@@ -2872,7 +2872,7 @@ async function generateCurrentForCorrection({ originId }) {
 function viewGalleryImage(index, opener = document.activeElement) {
     const gallery = extension_settings[extensionName]?.gallery;
     if (!Array.isArray(gallery) || !gallery[index]) return;
-    imageViewer.open({ items: gallery.map((item, i) => viewerArtifactItem({ source: galleryImageSource(item), record: item?.sourceMetadata?.generationRecord || null, scene: item?.sourceMetadata?.generationRecord?.scene || item?.prompt || '', artifactId: item?.id || `gallery:legacy:${i}`, destination: 'preview-gallery', chatId: item?.chatId || null })), index, opener });
+    imageViewer.open({ items: gallery.map((item, i) => viewerArtifactItem({ source: galleryImageSource(item), record: item?.sourceMetadata?.generationRecord || null, scene: item?.sourceMetadata?.generationRecord?.scene || item?.prompt || '', artifactId: item?.id || `gallery:legacy:${i}`, destination: 'preview-gallery', chatId: item?.chatId || null, ownershipChatKey: item?.chatKey })), index, opener });
 }
 
 function configureCigViewerButton(messageElement) {
