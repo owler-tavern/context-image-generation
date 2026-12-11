@@ -1,12 +1,13 @@
+import { JPEG_BASE64, PNG_BASE64, WEBP_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readHostImage, validateHostImageUrl, decodeInlineHostImage } from '../lib/scene-generation/host-images.js';
 import { ARTIFACT_LIMITS } from '../lib/providers/artifact-decoder.js';
 
 const baseUrl = 'https://host.test/chat';
-const png = Uint8Array.from([137,80,78,71,13,10,26,10]);
-const jpeg = Uint8Array.from([255,216,255,1]);
-const webp = Uint8Array.from([82,73,70,70,0,0,0,0,87,69,66,80]);
+const png = Buffer.from(PNG_BASE64, 'base64');
+const jpeg = Buffer.from(JPEG_BASE64, 'base64');
+const webp = Buffer.from(WEBP_BASE64, 'base64');
 const opts = { kind: 'gallery', baseUrl };
 const fetchResponse = (bytes, headers = {}) => async () => new Response(bytes, { headers });
 

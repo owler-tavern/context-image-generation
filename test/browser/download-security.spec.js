@@ -1,8 +1,9 @@
+import { PNG_BASE64 } from '../fixtures/raster-images.mjs';
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const png = Buffer.from(PNG_BASE64, 'base64');
 
 async function installDownloads({ page, context }) {
   const requests = [], unexpected = [], errors = [];
@@ -32,7 +33,7 @@ test('real browser image fetch omits even same-origin cookies and referrer', asy
     return downloadImageData('https://app.example.com/image.png');
   });
   expect(result.mimeType).toBe('image/png');
-  expect(result.bytes).toBe(8);
+  expect(result.bytes).toBe(png.length);
   expect(host.requests).toHaveLength(1);
   expect(host.requests[0].headers.cookie).toBeUndefined();
   expect(host.requests[0].headers.referer).toBeUndefined();

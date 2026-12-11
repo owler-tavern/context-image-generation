@@ -1,8 +1,9 @@
+import { JPEG_BASE64 } from '../fixtures/raster-images.mjs';
 import { test, expect } from '@playwright/test';
 import { installHost, imageResponse } from './host-fixture.js';
 
 const png = imageResponse.responseContent.parts[0].inlineData.data;
-const jpeg = '/9j/2Q==';
+const jpeg = JPEG_BASE64;
 const settings = extra => ({ extra_story_tools: { schema:1, enabled:true, gallery:true }, ...extra });
 const item = (id, value) => ({ id, prompt:id, timestamp:Date.now(), chatId:'test-chat', ...value });
 async function gallery(page) { await page.locator('#cig_settings_tab_images_cast').click(); }

@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROVIDERS, resolveProviderRoute } from '../lib/providers/registry.js';
@@ -6,7 +7,7 @@ import { createGenerationPlan } from '../lib/generation-plan.js';
 import { connectionRevision, migrateCustomConnections } from '../lib/providers/custom-connections.js';
 import { experimentalModelPreflightKey, hasExperimentalModelPreflightConsent } from '../lib/providers/preflight.js';
 
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 
 test('dispatches a declarative fixture OpenAI Images provider through its configured URL', async () => {
     PROVIDERS.fixture = {

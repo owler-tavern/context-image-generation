@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationPlan } from '../lib/generation-plan.js';
@@ -311,7 +312,7 @@ test('host proxy decoding emits one decode lifecycle for one returned image', as
         signal: new AbortController().signal,
         transportContext: {
             apiKey: 'fixture-secret', telemetry: { record: (stage, status) => events.push([stage, status]) },
-            fetchImpl: async () => new Response(JSON.stringify({ responseContent: { parts: [{ inlineData: { mimeType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' } }] } }), { status: 200 }),
+            fetchImpl: async () => new Response(JSON.stringify({ responseContent: { parts: [{ inlineData: { mimeType: 'image/png', data: PNG_BASE64 } }] } }), { status: 200 }),
         },
     });
     assert.deepEqual(events.filter(([stage]) => stage === 'decode'), [['decode', 'started'], ['decode', 'completed']]);
@@ -380,7 +381,7 @@ test('a mutated replay of an earlier decoded artifact is validated again', async
         connection: { id: 'linkapi:default', providerId: 'linkapi', kind: 'browser-api-key', enabled: true },
         signal: new AbortController().signal,
         transportContext: {
-            fetchImpl: async () => new Response(JSON.stringify({ responseContent: { parts: [{ inlineData: { mimeType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB' } }] } }), { status: 200 }),
+            fetchImpl: async () => new Response(JSON.stringify({ responseContent: { parts: [{ inlineData: { mimeType: 'image/png', data: PNG_BASE64 } }] } }), { status: 200 }),
         },
     });
     replay.imageData = 'not-a-valid-image';
@@ -512,7 +513,7 @@ test('shared decode boundary rejects empty adapter results without reporting dec
 });
 
 test('built-in and injected adapters cross one raw-result boundary before shared decoding', async () => {
-    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+    const png = PNG_BASE64;
     const signal = new AbortController().signal;
     const hostRaw = await DEFAULT_TRANSPORTS['host-chat-image'].generate({
         plan: { resolved: { providerId: 'fixture', modelId: 'fixture-image' }, messages: [], options: {} },

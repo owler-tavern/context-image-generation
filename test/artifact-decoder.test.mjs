@@ -1,8 +1,10 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { crc32, deflateSync } from 'node:zlib';
 import { decodeGenerationArtifact } from '../lib/providers/artifact-decoder.js';
 
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 const pngDataUrl = `data:image/png;base64,${PNG}`;
 
 test('artifact decoder normalizes data URLs, OpenAI b64_json, and Gemini inlineData', async () => {
@@ -14,9 +16,29 @@ test('artifact decoder normalizes data URLs, OpenAI b64_json, and Gemini inlineD
 });
 
 test('artifact decoder accepts a valid 4K-class inline image larger than 10 MiB', async () => {
-    const bytes = new Uint8Array((10 * 1024 * 1024) + 1);
-    bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
-    const encoded = Buffer.from(bytes).toString('base64');
+    function chunk(type, data) {
+        const payload = Buffer.concat([Buffer.from(type), data]);
+        const length = Buffer.alloc(4);
+        const checksum = Buffer.alloc(4);
+        length.writeUInt32BE(data.length);
+        checksum.writeUInt32BE(crc32(payload));
+        return Buffer.concat([length, payload, checksum]);
+    }
+    const width = 4096, height = 1024;
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(width);
+    header.writeUInt32BE(height, 4);
+    header[8] = 8; // RGB channels, 8 bits each.
+    header[9] = 2;
+    const scanlines = Buffer.alloc((width * 3 + 1) * height);
+    const bytes = Buffer.concat([
+        Buffer.from(PNG_BASE64, 'base64').subarray(0, 8),
+        chunk('IHDR', header),
+        chunk('IDAT', deflateSync(scanlines, { level: 0 })),
+        chunk('IEND', Buffer.alloc(0)),
+    ]);
+    assert.ok(bytes.length > 10 * 1024 * 1024);
+    const encoded = bytes.toString('base64');
 
     const decoded = await decodeGenerationArtifact({
         inlineData: { data: encoded, mimeType: 'image/png' },
@@ -24,6 +46,7 @@ test('artifact decoder accepts a valid 4K-class inline image larger than 10 MiB'
 
     assert.equal(decoded.bytes, bytes.byteLength);
     assert.equal(decoded.mimeType, 'image/png');
+    assert.deepEqual([decoded.width, decoded.height], [width, height]);
 });
 
 test('artifact decoder checks abort and rejects invalid or oversized encoded payloads before decoding', async () => {

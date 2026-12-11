@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { getModelDefinition, getProviderDefinition, resolveTransport } from '../lib/providers/registry.js';
@@ -14,7 +15,7 @@ import { readProviderResponseBytes } from '../lib/providers/http-response.js';
 const MODEL = 'gemini-nano-banana-2.1';
 const TRANSPORT = 'linkapi-gemini-native';
 const ENDPOINT = 'https://linkapi.ai/v1beta/models/gemini-nano-banana-2.1:generateContent';
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 const connection = { id: 'linkapi:default', providerId: 'linkapi', kind: 'browser-api-key', enabled: true };
 const imageResponse = () => ({ candidates: [{ content: { parts: [{ text: 'Here is your scene.' }, { inlineData: { mimeType: 'image/png', data: PNG } }] } }] });
 

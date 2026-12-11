@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { downloadImageData } from '../lib/providers/safe-image-download.js';
@@ -19,10 +20,10 @@ test('safe image download accepts HTTPS images and forwards AbortSignal', async 
     let signal;
     const result = await downloadImageData('https://images.example/a.png', {
         signal: (signal = new AbortController().signal),
-        fetchImpl: async (_url, options) => { assert.equal(typeof options.signal?.aborted, 'boolean'); assert.equal(options.credentials, 'omit'); assert.equal(options.referrerPolicy, 'no-referrer'); return response(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]).buffer); },
+        fetchImpl: async (_url, options) => { assert.equal(typeof options.signal?.aborted, 'boolean'); assert.equal(options.credentials, 'omit'); assert.equal(options.referrerPolicy, 'no-referrer'); return response(Buffer.from(PNG_BASE64, 'base64')); },
     });
     assert.equal(result.mimeType, 'image/png');
-    assert.equal(result.bytes, 8);
+    assert.equal(result.bytes, Buffer.from(PNG_BASE64, 'base64').length);
 });
 
 test('safe image download checks abort before decoding a data URL', async () => {

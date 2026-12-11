@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dispatchProviderRoute } from '../lib/providers/dispatch.js';
@@ -24,7 +25,7 @@ test('genuine text-only responses keep LinkAPI and model context without exposin
  });
 });
 test('valid host inline image still decodes',async()=>{
- const result=await run({responseContent:{parts:[{inlineData:{mimeType:'image/png',data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB'}}]}});
+ const result=await run({responseContent:{parts:[{inlineData:{mimeType:'image/png',data:PNG_BASE64}}]}});
  assert.ok(result.imageData || result.data || result.base64);
 });
 

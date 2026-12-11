@@ -1,3 +1,4 @@
+import { JPEG_BASE64, WEBP_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DEFAULT_TRANSPORTS, dispatchProviderRoute } from '../lib/providers/dispatch.js';
@@ -93,8 +94,8 @@ test('public custom dispatch detects unlabelled rasters and enforces declared MI
         signal: new AbortController().signal,
         transportContext: { apiKey: 'secret', fetchImpl: async () => new Response(JSON.stringify({ data: [item] })) },
     });
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString('base64');
-    const webp = Buffer.from('RIFF\x04\x00\x00\x00WEBP', 'binary').toString('base64');
+    const jpeg = JPEG_BASE64;
+    const webp = WEBP_BASE64;
     const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString('base64');
     assert.equal((await run({ b64_json: jpeg })).mimeType, 'image/jpeg');
     assert.equal((await run({ b64_json: webp })).mimeType, 'image/webp');

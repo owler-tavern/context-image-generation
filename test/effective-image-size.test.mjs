@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationPlan } from '../lib/generation-plan.js';
@@ -5,7 +6,7 @@ import { DEFAULT_TRANSPORTS, dispatchProviderRoute } from '../lib/providers/disp
 import { buildOpenAiImagesRequest } from '../lib/providers/openai-images.js';
 
 const savedSettings = { image_size: '4K' };
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 const supportedSizes = {
     imageGeneration: { state: 'supported', source: 'curated-fixture', confidence: 'high' },
     sizes: { state: 'supported', source: 'curated-fixture', confidence: 'high' },

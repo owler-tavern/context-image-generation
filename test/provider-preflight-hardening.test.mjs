@@ -1,3 +1,4 @@
+import { PNG_BASE64 } from './fixtures/raster-images.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGenerationPlan } from '../lib/generation-plan.js';
@@ -8,7 +9,7 @@ import { getModelDefinition } from '../lib/providers/registry.js';
 import { experimentalModelPreflightKey, hasExperimentalModelPreflightConsent } from '../lib/providers/preflight.js';
 import * as preflight from '../lib/providers/preflight.js';
 
-const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+const PNG = PNG_BASE64;
 
 function experimentalPlan({ source = 'manual', preflightAccepted = false, providerId = 'fixture', modelId = 'experimental-image', transportId = 'fixture-transport', connectionId = 'fixture:default' } = {}) {
     return createGenerationPlan({
