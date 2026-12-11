@@ -1,0 +1,9 @@
+# Pinned current-main 1.7.1 loader
+
+`loader.js` contains verbatim `defaultSettings`, `getProviderApiKey`, `getProviderModelEntries`, `updateModelDropdown`, and `loadSettings` extracted with `git show 23d82eca5b175c19efc013ab1ccae6153701a50e:index.js`. The pinned manifest identifies version 1.7.1; the historical index header still says 1.3.3. `provenance.json` records source commit, exact Git blobs, and harness checksum. `lib/providers/{registry,ui-projection,model-manager}.js` are unmodified transitive dependencies from that commit. No current provider implementation is substituted.
+
+The harness supplies isolated in-memory extension settings, counts saves, and stubs jQuery rendering, image-size visibility, provider-specific rendering, model-manager rendering, and gallery rendering. It preserves the authentic model-selection mutation in `updateModelDropdown`; jQuery methods only chain. It never runs host bootstrapping or generation. Each call clones its input and output to represent a serialized settings boundary. UI usability is checked only through the historical pure UI projection, not a real installed host.
+
+Reproduction: `node --test test/v3-upgrade-rollback.test.mjs` from the repository root. The fixture is vendored so normal test execution requires neither Git history nor network. Source is covered by the repository's Unlicense; see root `LICENSE`.
+
+Checksums use canonical LF text: CRLF pairs introduced by a Windows checkout are normalized to LF before computing the original Git blob SHA-1 for each dependency and the SHA-256 for the extracted loader harness. All other bytes remain part of the assertion. The test exercises both LF and CRLF representations against the same pinned values. The loader canonical LF SHA-256 is `22b461319e1e228724289568430a07ffbb3ab831ca807d0c5fc0efc5c1b10dd2`; the prior raw Windows CRLF checksum was platform-dependent. No `.gitattributes` change is required.
