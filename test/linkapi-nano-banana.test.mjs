@@ -119,6 +119,8 @@ test('native dispatch posts the exact endpoint and decodes a real image-shaped f
         assert.equal(url, ENDPOINT);
         assert.equal(request.method, 'POST');
         assert.equal(request.redirect, 'error');
+        assert.equal(request.credentials, 'omit');
+        assert.equal(request.referrerPolicy, 'no-referrer');
         assert.equal(request.headers['x-goog-api-key'], 'fixture-key');
         assert.equal(new URL(url).search, '');
         assert.deepEqual(JSON.parse(request.body).contents, [{ role: 'user', parts: [{ text: 'A blue ceramic cup.' }] }]);

@@ -81,7 +81,7 @@ import { inspectGenerationPlan } from './lib/providers/preflight.js';
 import { serializeDiagnosticsExport } from './lib/providers/diagnostics.js';
 import { migrateProviderSettings } from './lib/providers/settings-migration.js';
 import { loadExtensionSettings, persistExtensionSettings, providerSettingsEquivalent, removeRetiredGenerationDeadline, replaceWhenChanged } from './lib/settings-migration-change.js';
-import { resolveCustomModelRoute, customModelRouteRevision, connectionRevision, createCustomConnectionId, customCredentialRef, isCurrentCustomDiscoveryCompletion, migrateCustomConnections, nextCustomDiscoveryEvidence, projectCurrentCustomDiscoveryState, removeCustomConnectionFromSettings, selectCustomConnection, upsertCustomConnection, validateCustomConnection } from './lib/providers/custom-connections.js';
+import { resolveCustomModelRoute, customModelRouteRevision, connectionRevision, createCustomConnectionId, customCredentialRef, customConnectionAddsOrigin, isCurrentCustomDiscoveryCompletion, migrateCustomConnections, nextCustomDiscoveryEvidence, projectCurrentCustomDiscoveryState, removeCustomConnectionFromSettings, selectCustomConnection, upsertCustomConnection, validateCustomConnection } from './lib/providers/custom-connections.js';
 import { activateImageConnection, rememberImageModel, projectSetupModels } from './lib/setup-connection-state.js';
 import { deriveSetupReadiness, formatSetupRuntimeIssue, normalizeSettingsTab, projectImageSizePreference, projectReferencePreferences, projectSetupTabStatus, resolveInitialSettingsTab } from './lib/settings-ui.js';
 import { createImageViewer } from './lib/ui/image-viewer.js';
@@ -858,11 +858,14 @@ function saveCustomConnectionFromEditor() {
     const draft = readCustomConnectionDraft();
     const validation = validateCustomConnection(draft);
     if (!validation.valid) throw new TypeError(validation.errors[0]?.message || 'Invalid custom connection.');
-    const oldCredential = getCustomConnectionKey(settings, getCustomConnection(settings, validation.connection.id));
+    const previousConnection = getCustomConnection(settings, validation.connection.id);
+    const oldCredential = getCustomConnectionKey(settings, previousConnection);
+    const enteredKey = String($('#cig_custom_connection_key').val() || '');
+    const clearForNewOrigin = Boolean(oldCredential && !enteredKey && customConnectionAddsOrigin(previousConnection, validation.connection));
     cancelModelDiscovery(validation.connection.id);
     settings.custom_connections = upsertCustomConnection(getCustomConnectionStore(settings), validation.connection);
     if (!settings.custom_connection_keys || typeof settings.custom_connection_keys !== 'object' || Array.isArray(settings.custom_connection_keys)) settings.custom_connection_keys = {};
-    const enteredKey = String($('#cig_custom_connection_key').val() || '');
+    if (clearForNewOrigin) delete settings.custom_connection_keys[customCredentialRef(draft.id)];
     if (validation.connection.credentialRef && enteredKey) {
         const keyChanged = settings.custom_connection_keys[validation.connection.credentialRef] !== enteredKey;
         settings.custom_connection_keys[validation.connection.credentialRef] = enteredKey;
@@ -883,6 +886,11 @@ function saveCustomConnectionFromEditor() {
     renderProviderDropdown();
     $('#cig_provider').val(settings.provider);
     renderCustomConnectionEditor();
+    if (clearForNewOrigin) {
+        const message = 'Server origin changed. The saved key was cleared; enter a key and save to use it with the new origins.';
+        $('#cig_custom_connection_status').text(message);
+        toastr.warning(message, 'Context Image Generation');
+    }
     refreshManagedModels();
     saveSettingsDebounced();
     void fetchManagedProviderModels({ automatic: true });

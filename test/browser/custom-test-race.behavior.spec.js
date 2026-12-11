@@ -23,6 +23,11 @@ test('editing a saved Custom connection fences an older Test connection response
     await expect.poll(() => oldCount).toBe(2);
     await page.locator('#cig_custom_connection_base_url').fill('https://custom-new.example');
     await page.locator('#cig_custom_connection_save').click();
+    expect((await page.evaluate(() => host.settings['context-image-generation'])).custom_connection_keys[ref]).toBeUndefined();
+    expect(requests).not.toContain('https://custom-new.example');
+    await page.locator('#cig_custom_connection_editor details summary').click();
+    await page.locator('#cig_custom_connection_key').fill('replacement-fixture-key');
+    await page.locator('#cig_custom_connection_save').click();
     await expect.poll(() => requests.includes('https://custom-new.example')).toBe(true);
     release();
     await expect.poll(async () => (await page.evaluate(() => host.settings['context-image-generation'])).custom_connections.models[id].map(model => model.id)).toContain('current-model');
@@ -30,4 +35,28 @@ test('editing a saved Custom connection fences an older Test connection response
     expect(host.providerCalls).toEqual([]);
     expect(host.unexpected).toEqual([]);
   } finally { release(); }
+});
+
+
+test('same-origin edits retain a key, while adding a generation origin clears it across reload', async ({ page, context }) => {
+  const id = 'connection:123e4567-e89b-42d3-a456-426614174099';
+  const ref = customCredentialRef(id);
+  const connection = { schema: 1, id, label: 'Fixture', protocol: 'openai-images', catalogAuth: 'none', baseUrl: 'https://custom-old.example', modelsPath: '/v1/models', generationPath: '/v1/images/generations', enabled: true, credentialRef: ref };
+  const host = await installHost({ page, context, initialSettings: { provider: id, custom_connection_keys: { [ref]: 'fixture-key' }, custom_connections: { schema: 1, connections: { [id]: connection } } } });
+  await host.load();
+  await page.locator('#cig_edit_connection').click();
+  await page.locator('#cig_custom_connection_base_url').fill('https://CUSTOM-OLD.example:443/');
+  await page.locator('#cig_custom_connection_editor details summary').click();
+  await page.locator('#cig_custom_connection_generation_path').fill('/different-path');
+  await page.locator('#cig_custom_connection_save').click();
+  expect((await page.evaluate(() => host.settings['context-image-generation'])).custom_connection_keys[ref]).toBe('fixture-key');
+  await page.locator('#cig_custom_connection_dual').check();
+  await page.locator('#cig_custom_connection_gemini_url').fill('https://other.example');
+  await page.locator('#cig_custom_connection_save').click();
+  await expect(page.locator('#cig_custom_connection_status')).toContainText('saved key was cleared');
+  expect((await page.evaluate(() => host.settings['context-image-generation'])).custom_connection_keys[ref]).toBeUndefined();
+  await page.reload();
+  await expect(page.locator('#cig_settings')).toBeAttached();
+  expect((await page.evaluate(() => host.settings['context-image-generation'])).custom_connection_keys[ref]).toBeUndefined();
+  expect(host.providerCalls).toEqual([]);
 });

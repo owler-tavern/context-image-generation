@@ -288,6 +288,8 @@ test('custom generation keeps the exact-endpoint fetch owner and cannot bypass r
     assert.equal(injectedAdapterCalls, 0);
     assert.deepEqual(fetchCalls.map(({ url }) => url), ['https://gateway.example/api/images/create']);
     assert.equal(fetchCalls[0].init.redirect, 'error');
+    assert.equal(fetchCalls[0].init.credentials, 'omit');
+    assert.equal(fetchCalls[0].init.referrerPolicy, 'no-referrer');
 });
 
 test('custom no-auth generation omits Authorization', async () => {

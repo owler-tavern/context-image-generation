@@ -358,10 +358,18 @@ for (const changed of ['route', 'key']) {
         await page.locator('#cig_custom_connection_key').fill('fixture-new-custom-key');
       }
       await page.locator('#cig_custom_connection_save').click();
+      if (changed === 'route') {
+        expect((await settings(page)).custom_connection_keys[ref]).toBeUndefined();
+        expect(requests).toHaveLength(1);
+        await expect(page.locator('#cig_custom_connection_status')).toContainText('saved key was cleared');
+        await page.locator('#cig_custom_connection_editor details summary').click();
+        await page.locator('#cig_custom_connection_key').fill('fixture-new-custom-key');
+        await page.locator('#cig_custom_connection_save').click();
+      }
       await expect.poll(() => requests.length).toBe(2);
       expect(requests[1]).toEqual({
         origin: changed === 'route' ? 'https://custom-new.example' : 'https://custom-old.example',
-        auth: changed === 'key' ? 'Bearer fixture-new-custom-key' : 'Bearer fixture-old-custom-key',
+        auth: 'Bearer fixture-new-custom-key',
       });
       await expect.poll(async () => (await settings(page)).custom_connections.models[id].map(entry => entry.id)).toContain('current-model');
       release();
