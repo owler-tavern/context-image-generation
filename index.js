@@ -1371,7 +1371,7 @@ function toggleImageSizeVisibility() {
     $('#cig_image_size_capability_note').text(imageSizePreference.note).prop('hidden', !imageSizePreference.note);
     $('#cig_flash2_options').prop('hidden', !(ui.supportsThinking || ui.supportsGoogleSearch));
     $('#cig_model_note').text(ui.modelNote || '').toggle(Boolean(ui.modelNote));
-    renderReferenceCapabilityControls(ui.referenceCapabilityState);
+    renderReferenceCapabilityControls(ui.referenceCapabilityState, ui.supportsReferenceImages);
     if (imageSizePreference.showControl) updateSizeDropdown(ui.imageSizeOptions, imageSizePreference.selectedValue);
 }
 
@@ -1379,12 +1379,12 @@ function selectSetupModel(modelId) {
     modelSelectorController.selectSetupModel(modelId);
 }
 
-function renderReferenceCapabilityControls(referenceCapabilityState) {
+function renderReferenceCapabilityControls(referenceCapabilityState, available) {
     const settings = extension_settings[extensionName] || {};
     const referencePreferences = projectReferencePreferences({
         useAvatars: settings.use_avatars,
         usePreviousImage: settings.use_previous_image,
-    }, referenceCapabilityState);
+    }, { state: referenceCapabilityState, available });
     $('#cig_avatar_reference_option').prop('hidden', false);
     $('#cig_previous_image_reference_option').prop('hidden', false);
     $('#cig_use_avatars').prop('disabled', !referencePreferences.enabled);
@@ -1476,7 +1476,7 @@ async function confirmCustomConnectionRoute(settings, invocation) {
     if (!route) throw new Error('Choose a generation method for this model in Setup.');
     if (model?.capabilities?.imageGeneration?.state === 'supported') return { accepted: true, confirmedRevision: route.revision };
     if (!['wand', 'slash', 'correction'].includes(invocation)) throw new Error(`Unsupported generation source: ${invocation || 'missing'}`);
-    const content = $('<div>').text(`Try ${model.id} through ${connection.label}? This first image request uses ${route.protocol === 'gemini-compatible' ? 'Gemini-compatible generation' : 'the Images API'} at ${route.endpoint}. Your provider may charge for the image.`);
+    const content = $('<div>').text(`Try ${model.id} through ${connection.label}? This first image request uses ${route.protocol === 'gemini-compatible' ? 'Gemini-compatible generation' : 'the Images API'} at ${new URL(route.endpoint).origin}. Your provider may charge for the image.`);
     const popup = new Popup(content, POPUP_TYPE.CONFIRM, null, { okButton: 'Generate image', cancelButton: 'Cancel', animation: 'fast' });
     if ((await popup.show()) !== POPUP_RESULT.AFFIRMATIVE) throw new Error('Custom connection generation was cancelled before any request.');
     return { accepted: true, confirmedRevision: route.revision };
@@ -1658,7 +1658,7 @@ async function captureSceneGenerationRequest(request) {
 
 async function collectSceneGenerationReferences(snapshot, _request, context = {}) {
     const assets = {}, references = [], omissions = [];
-    const cap = snapshot.referencesEnabled ? snapshot.planInput.provider.capabilities?.referenceImages?.maxCount : 0;
+    const cap = snapshot.referencesEnabled ? resolveRouteReferenceCapability({ model: snapshot.routeModel, transportId: snapshot.planInput.resolved.transportId })?.maxCount : 0;
     const limit = Number.isInteger(cap) && cap >= 0 ? Math.min(cap, 16) : 0;
     const host = snapshot.hostReferenceState;
     const candidates = snapshot.avatarEnabled && snapshot.referencesEnabled ? host.identities.map(identity => ({
@@ -1684,7 +1684,8 @@ async function collectSceneGenerationReferences(snapshot, _request, context = {}
         if (artifact) { references.push(reference); assets[reference.assetId] = artifact; }
         else omissions.push({ candidate: reference, id: reference.id, reason: 'asset-unavailable' });
     }
-    for (const reference of candidates.slice(limit)) omissions.push({ candidate: reference, id: reference.id, reason: 'provider-cap' });
+    const limitReason = snapshot.routeModel.capabilities?.referenceImages?.state === 'supported' ? 'provider-cap' : 'client-limit';
+    for (const reference of candidates.slice(limit)) omissions.push({ candidate: reference, id: reference.id, reason: limitReason });
     if (omissions.some(item => item.reason === 'asset-unavailable')) toastr.info('Some reference images were unavailable. Generating with the remaining references.', 'Context Image Generation');
     // Live opt-out is monotone: a later opt-in never adds uncaptured references.
     const live = extension_settings[extensionName];

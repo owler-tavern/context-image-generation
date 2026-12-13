@@ -18,7 +18,7 @@ for (const kind of ['manual', 'fetched']) {
     const model = { id: 'new-image-model', source: { kind }, transportId: 'sillyTavernGeminiProxy' };
     assert.equal(projectProviderUi('linkapi', model.id, { localEntries: [model] }).supportsReferenceImages, true);
     assert.equal(resolveRouteReferenceCapability({ model }).maxCount, 4);
-    assert.equal(resolveRouteReferenceCapability({ model: { ...model, transportId: 'openAiImages' } }), undefined);
+    assert.deepEqual(resolveRouteReferenceCapability({ model: { ...model, transportId: 'openAiImages' } }), { maxCount: 16, state: 'unknown' });
     assert.equal(resolveRouteReferenceCapability({ model: { ...model, id: 'gemini-name-only', transportId: null } }), undefined);
 }
 
@@ -42,13 +42,14 @@ assert.equal(request.messages.flatMap((message) => Array.isArray(message.content
 const native = buildLinkApiNanoRequest({ messages });
 assert.equal(native.contents[0].parts.filter((part) => part.inlineData).length, 2);
 const imagesConnection = { ...connection, protocol: 'openai-images', generationPath: '/v1/images/generations' };
-assert.equal(projectCustomConnectionProviderUi(imagesConnection, 'text-model', { localEntries: [{ id: 'text-model' }] }).supportsReferenceImages, false);
+assert.equal(projectCustomConnectionProviderUi(imagesConnection, 'text-model', { localEntries: [{ id: 'text-model' }] }).supportsReferenceImages, true);
+assert.equal(projectCustomConnectionProviderUi(imagesConnection, 'text-model', { localEntries: [{ id: 'text-model' }] }).referenceCapabilityState, 'unknown');
 const mixed = { ...imagesConnection, generationMethods: { 'openai-images': { baseUrl: 'https://linkapi.ai', generationPath: '/v1/images/generations' }, 'gemini-compatible': { baseUrl: 'https://api.linkapi.ai' } } };
 const mixedModels = [{ id: 'arbitrary-name', transportId: 'sillytavern-gemini-proxy' }, { id: 'gemini-name-with-images-route', transportId: 'openai-images' }, { id: 'unassigned' }];
 assert.equal(projectCustomConnectionProviderUi(mixed, mixedModels[0].id, { localEntries: mixedModels }).supportsReferenceImages, true);
-assert.equal(projectCustomConnectionProviderUi(mixed, mixedModels[1].id, { localEntries: mixedModels }).supportsReferenceImages, false);
+assert.equal(projectCustomConnectionProviderUi(mixed, mixedModels[1].id, { localEntries: mixedModels }).supportsReferenceImages, true);
 assert.equal(projectCustomConnectionProviderUi(mixed, mixedModels[2].id, { localEntries: mixedModels }).supportsReferenceImages, false);
 const capped = createGenerationPlan({ id: 'cap-check', invocation: 'wand', provider: { providerId: connection.id, modelId: model.id, capabilities: decorated.capabilities }, references: Array.from({ length: 6 }, (_, index) => ({ id: `image-${index}`, role: 'host-avatar', assetId: `asset-${index}` })) });
 assert.equal(capped.references.length, 4);
 assert.equal(getProviderDefinition('linkapi').models.length, 5);
-console.log('PASS: preset limits, new manual/fetched Gemini routes, custom reload, UI, plan reference retention, proxy/native serialization, Images/unknown route exclusion.');
+console.log('PASS: preset limits, Gemini and unverified Images controls, custom reload, plan reference retention, proxy/native serialization, unassigned route exclusion.');

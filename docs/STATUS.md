@@ -1,6 +1,29 @@
 # v3 status
 
-Updated 2026-12-10. Target branch: `v3`. No v3 release, main merge or installed runtime change.
+Updated 2026-12-13. Target branch: `v3`. No v3 release, main merge or installed runtime change.
+
+## Optional references on unverified Images models
+
+Users can enable avatar and previous-image references on assigned OpenAI Images
+routes whose reference support is unknown. Preferences show an unverified note;
+catalog evidence stays unknown and explicit unsupported evidence remains disabled.
+Actual selected references use a same-origin multipart image-edit request. No
+references preserves text-only generation. Rejected edits never automatically
+retry without images. Missing local avatar files retain the existing visible
+omission notice and use the remaining available references.
+
+An extension limit of 16 trial references, 10 MiB per image and 32 MiB combined
+does not claim a verified gateway/model limit. Standard Images endpoints are
+required for reference requests. Existing source-image correction eligibility
+and Gemini transports are unchanged. Details and plan snapshots retain reference
+evidence without marking the trial limit as a known model limit.
+
+Validation: 686 Node tests and 219 simulated-host Chromium tests passed, including
+new checkbox, text-only, exact multipart bytes, missing-avatar and rejected-edit
+cases. Independent code review passed after fixing explicit capability evidence
+being overridden by legacy reference counts. Native Tauri acceptance, paid
+LinkAPI reference generation and likeness remain unverified. See
+`docs/v3/openai-reference-inputs.md` for the request contract and rollback scope.
 
 ## Objective
 

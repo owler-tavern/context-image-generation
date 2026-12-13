@@ -86,13 +86,14 @@ test('does not treat unknown LinkAPI catalog IDs as route-safe fallbacks and val
     assert.deepEqual(pro.imageSizeOptions[0], { value: '1K', label: '1K' });
 });
 
-test('projects a persisted custom TokenReply model with conservative image capabilities', () => {
+test('allows reference attempts on a custom TokenReply Images model without asserting support', () => {
     const ui = projectProviderUi('tokenreply', 'custom-tokenreply-image', {
         localEntries: [{ id: 'custom-tokenreply-image', source: 'manual' }],
     });
 
     assert.equal(ui.models.at(-1).id, 'custom-tokenreply-image');
-    assert.equal(ui.supportsReferenceImages, false);
+    assert.equal(ui.supportsReferenceImages, true);
+    assert.equal(ui.referenceCapabilityState, 'unknown');
     assert.equal(ui.imageSizeOptions.length, 0);
 });
 
