@@ -376,7 +376,7 @@ for (const changed of ['route', 'key']) {
   });
 }
 
-test('per-model preferences survive a model and provider round trip and reload', async ({ page, context }) => {
+test('current aspect ratio, size and options persist across model/provider changes and reload', async ({ page, context }) => {
   const host = await installHost({ page, context, initialSettings: { use_avatars: true, previous_image_opt_in_version: 1, use_previous_image: false } });
   await host.load();
   const preferences = page.getByRole('tab', { name: 'Preferences' });
@@ -388,7 +388,10 @@ test('per-model preferences survive a model and provider round trip and reload',
   await connection.click();
   await modelSelect.selectOption('gemini-3.1-flash-image-preview');
   await preferences.click();
-  await expect(page.locator('#cig_aspect_ratio')).toHaveValue('1:1');
+  await expect(page.locator('#cig_aspect_ratio')).toHaveValue('16:9');
+  await page.locator('#cig_image_size').selectOption('2K');
+  await page.locator('#cig_thinking_level').selectOption('high');
+  await page.locator('#cig_use_google_search').check();
   await page.locator('#cig_aspect_ratio').selectOption('9:16');
   await connection.click();
   await providerSelect.selectOption('openrouter');
@@ -396,11 +399,23 @@ test('per-model preferences survive a model and provider round trip and reload',
   await expect(modelSelect).toHaveValue('gemini-3.1-flash-image-preview');
   await preferences.click();
   await expect(page.locator('#cig_aspect_ratio')).toHaveValue('9:16');
+  await expect(page.locator('#cig_image_size')).toHaveValue('2K');
+  await expect(page.locator('#cig_thinking_level')).toHaveValue('high');
+  await expect(page.locator('#cig_use_google_search')).toBeChecked();
+  await page.locator('#cig_image_size').selectOption('4K');
   await connection.click();
   await modelSelect.selectOption(selected);
   await host.load();
   await preferences.click();
-  await expect(page.locator('#cig_aspect_ratio')).toHaveValue('16:9');
+  await expect(page.locator('#cig_aspect_ratio')).toHaveValue('9:16');
+  expect((await settings(page)).image_size).toBe('4K');
+  expect((await settings(page)).thinking_level).toBe('high');
+  expect((await settings(page)).use_google_search).toBe(true);
+  await connection.click();
+  await modelSelect.selectOption('gemini-3.1-flash-image-preview');
+  await preferences.click();
+  await expect(page.locator('#cig_image_size')).toHaveValue('4K');
+  await expect(page.locator('#cig_aspect_ratio')).toHaveValue('9:16');
   await expect(page.locator('#cig_use_avatars')).toBeChecked();
   await expect(page.locator('#cig_use_previous_image')).not.toBeChecked();
   expect(host.providerCalls).toEqual([]);

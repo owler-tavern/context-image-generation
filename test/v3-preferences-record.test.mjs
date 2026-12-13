@@ -1,23 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rememberModelPreferences, restoreModelPreferences } from '../lib/model-preferences.js';
+import { rememberModelPreferences } from '../lib/model-preferences.js';
+import { rememberImageModel, activateImageConnection } from '../lib/setup-connection-state.js';
 import { createGenerationRecord } from '../lib/scene-generation/generation-record.js';
 
-test('model options survive refresh and remain scoped to a connection and model', () => {
+test('current preferences survive model/provider changes and reload instead of restoring old model values', () => {
     let settings = { provider: 'linkapi', model: 'first', aspect_ratio: '3:4', image_size: '2K',
         thinking_level: 'high', use_google_search: true, use_avatars: true, use_previous_image: false };
     rememberModelPreferences(settings);
     settings = JSON.parse(JSON.stringify(settings));
-    settings.model = 'second';
-    restoreModelPreferences(settings);
-    assert.deepEqual([settings.aspect_ratio, settings.image_size, settings.thinking_level, settings.use_google_search], ['1:1', '', 'auto', false]);
-    settings.provider = 'openai';
-    settings.model = 'first';
-    restoreModelPreferences(settings);
-    assert.equal(settings.aspect_ratio, '1:1');
-    settings.provider = 'linkapi';
-    restoreModelPreferences(settings);
-    assert.deepEqual([settings.aspect_ratio, settings.image_size, settings.thinking_level, settings.use_google_search], ['3:4', '2K', 'high', true]);
+    settings.model_preferences.linkapi.second = { aspect_ratio: '1:1', image_size: '', thinking_level: 'auto', use_google_search: false };
+    const values = () => [settings.aspect_ratio, settings.image_size, settings.thinking_level, settings.use_google_search];
+    const expected = ['3:4', '2K', 'high', true];
+    rememberImageModel(settings, 'second');
+    assert.deepEqual(values(), expected);
+    activateImageConnection(settings, 'openai');
+    rememberImageModel(settings, 'new-model');
+    assert.deepEqual(values(), expected);
+    activateImageConnection(settings, 'linkapi');
+    assert.deepEqual(values(), expected);
+    settings.aspect_ratio = '16:9';
+    settings.image_size = '4K';
+    rememberImageModel(settings, 'first');
+    settings = JSON.parse(JSON.stringify(settings));
+    assert.deepEqual(values(), ['16:9', '4K', 'high', true]);
     assert.equal(settings.use_avatars, true);
     assert.equal(settings.use_previous_image, false);
     assert.equal(Object.hasOwn(settings.model_preferences.linkapi.first, 'use_avatars'), false);

@@ -2,6 +2,21 @@
 
 Updated 2026-12-13. Target branch: `v3`. No v3 release, main merge or installed runtime change.
 
+## Keep current preferences when switching models
+
+Model and provider selection now retains the current aspect ratio, image size,
+thinking level, search choice and other global preferences. Selection no longer
+restores an older per-model snapshot or applies defaults to a newly selected
+model. Historical preference snapshots remain intact for compatibility. Existing
+capability checks continue to omit unsupported request options without erasing
+the saved preference. Verification covers switching to an unseen model, stale
+destination snapshots, provider round trips, reload and temporarily unavailable
+size options.
+
+Validation: all 686 Node tests and 15 Chromium setup tests passed. The browser
+regression checks aspect ratio, 2K/4K size, thinking/search preferences, provider
+round trips and reload. Native installed-host acceptance remains unverified.
+
 ## Optional references on unverified Images models
 
 Users can enable avatar and previous-image references on assigned OpenAI Images
